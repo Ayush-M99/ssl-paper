@@ -1,0 +1,46 @@
+{
+  "accuracy": 0.9944771723122239,
+  "f1_score": 0.9944581057423998,
+  "precision": 0.994462120147375,
+  "recall": 0.9944771723122239,
+  "num_samples": 2716,
+  "confusion_matrix": [
+    [
+      296,
+      0,
+      0,
+      2
+    ],
+    [
+      0,
+      152,
+      1,
+      1
+    ],
+    [
+      1,
+      1,
+      231,
+      6
+    ],
+    [
+      0,
+      1,
+      2,
+      2022
+    ]
+  ],
+  "class_names": [
+    "earthquake",
+    "flood",
+    "wildfire",
+    "hurricane",
+    "tornado",
+    "tsunami",
+    "landslide",
+    "volcanic_eruption",
+    "drought",
+    "avalanche",
+    "not_disaster"
+  ]
+}

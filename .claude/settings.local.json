@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python scripts/train_fusion_model.py)",
+      "Bash(where python3:*)",
+      "Bash(py -3 --version)",
+      "Bash(py -3.10 --version)",
+      "Bash(py -3.11 --version)",
+      "Bash(py -3.12 --version)",
+      "Bash(py -3.10 -c \"import yaml; import torch; import transformers; import timm; print\\('All imports OK'\\); print\\('torch:', torch.__version__\\); print\\('cuda:', torch.cuda.is_available\\(\\)\\)\")"
+    ]
+  }
+}
