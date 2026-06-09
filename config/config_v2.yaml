@@ -1,0 +1,140 @@
+# Paper 1 v2 configuration — 5-class system (adds tornado from ISCRAM 2013)
+# Inherits all unchanged settings from config_balanced.yaml.
+# Key changes: NUM_CLASSES 4→5, PROCESSED_DATA points to data/processed_v2,
+# ISCRAM2013 path added, domain checkpoint paths added.
+
+PROJECT_NAME: "disaster_classification_v2"
+VERSION: "2.0.0"
+DESCRIPTION: "MultiDisasterNet v2 — 5-class with ISCRAM 2013 + TAPT"
+
+# ============================================================================
+# DISASTER TAXONOMY (active classes only — those with training data)
+# ============================================================================
+DISASTER_CLASSES:
+  - earthquake   # CrisisMMD + ACL_ICWSM Nepal 2015
+  - flood        # CrisisMMD + ACL_ICWSM Queensland 2013
+  - wildfire     # CrisisMMD only
+  - hurricane    # CrisisMMD only
+  - tornado      # ISCRAM 2013 Joplin (NEW in v2)
+
+# ============================================================================
+# DATA SOURCES
+# ============================================================================
+DATA_SOURCES:
+  CRISISMMD_DIR: "data/raw/CrisisMMD"
+  ACL_ICWSM_DIR: "ACL_ICWSM_2018_datasets/ACL_ICWSM_2018_datasets"
+  ISCRAM2013_DIR: "ACL_ICWSM_2018_datasets/ISCRAM2013/ISCRAM2013_dataset/Joplin_2011_labeled_data"
+  INCIDENTS1M_DIR: "data/incidents1m/raw"   # populated when user downloads JSONs
+
+# ============================================================================
+# FUSION MODEL
+# ============================================================================
+FUSION_MODEL:
+  STRATEGY: "concat"
+  BASE_TEXT_MODEL: "distilbert-base-uncased"
+  NUM_CLASSES: 5           # earthquake / flood / wildfire / hurricane / tornado
+  PATIENCE: 5
+
+  TEXT_FEATURE_DIM: 768
+  IMAGE_FEATURE_DIM: 1280
+  FUSION_HIDDEN_DIM: 512
+  DROPOUT: 0.3
+
+  # Domain-adapted encoder checkpoints (populated after TAPT / Incidents1M fine-tune)
+  TEXT_ENCODER_CKPT: "models/domain/distilbert_crisis_tapt"
+  IMAGE_ENCODER_CKPT: "models/domain/efficientnet_b0_incidents1m_4class.pt"
+
+  SAVE_SUBPATH: "trained/fusion_classifier_v2"
+  IMAGE_WEIGHTS_SUBPATH: "trained/image_classifier_v2/model_weights.pt"
+
+  # Phase 1 — frozen backbones
+  PHASE1_EPOCHS: 5
+  PHASE1_LR: 5.0e-4
+
+  # Phase 2 — partial unfreeze
+  PHASE2_EPOCHS: 10
+  PHASE2_FUSION_LR: 5.0e-4
+  PHASE2_TEXT_LR: 2.0e-5
+  PHASE2_IMAGE_LR: 1.0e-4
+
+  BATCH_SIZE_GPU: 16
+  BATCH_SIZE_CPU: 8
+  WARMUP_RATIO: 0.1
+  WEIGHT_DECAY: 0.01
+  MAX_TEXT_LENGTH: 128
+
+  EVAL_RESULTS_PATH: "models/fusion_evaluation_results_v2.json"
+
+# ============================================================================
+# TEXT CLASSIFIER (standalone DistilBERT baseline)
+# ============================================================================
+TEXT_CLASSIFIER:
+  BASE_MODEL: "distilbert-base-uncased"
+  TEXT_ENCODER_CKPT: "models/domain/distilbert_crisis_tapt"  # or null for base
+  NUM_CLASSES: 5
+  LEARNING_RATE: 2.0e-5
+  NUM_EPOCHS: 4
+  WARMUP_RATIO: 0.1
+  WEIGHT_DECAY: 0.01
+  BATCH_SIZE: 16
+  MAX_LENGTH: 128
+  SAVE_PATH: "models/trained/text_classifier_v2"
+
+# ============================================================================
+# TAPT PRETRAINING
+# ============================================================================
+TAPT:
+  BASE_MODEL: "distilbert-base-uncased"
+  CORPUS_FILE: "data/text_ssl/crisis_corpus.txt"
+  OUTPUT_DIR: "models/domain/distilbert_crisis_tapt"
+  NUM_EPOCHS: 5
+  LEARNING_RATE: 5.0e-5
+  BATCH_SIZE: 32
+  MAX_LENGTH: 128
+  MLM_PROBABILITY: 0.15
+  WEIGHT_DECAY: 0.01
+
+# ============================================================================
+# PATHS
+# ============================================================================
+PATHS:
+  DATA_DIR: "data"
+  RAW_DATA: "data/raw"
+  PROCESSED_DATA: "data/processed_v2"          # v2 splits (5-class)
+  PROCESSED_DATA_V1: "data/processed_balanced"  # v1 reference
+  TEXT_SSL_CORPUS: "data/text_ssl/crisis_corpus.txt"
+  MODELS_DIR: "models"
+  DOMAIN_MODELS_DIR: "models/domain"
+  LOGS_DIR: "logs"
+  CHECKPOINTS: "models/checkpoints"
+  RESULTS: "results"
+
+# ============================================================================
+# PREPROCESSING (unchanged from v1)
+# ============================================================================
+PREPROCESSING:
+  TEXT:
+    lowercase: true
+    remove_urls: true
+    remove_mentions: true
+    remove_hashtags: false
+    remove_emojis: false
+    max_length: 128
+    min_length: 5
+
+  IMAGE:
+    target_size: [224, 224]
+    normalize: true
+    imagenet_mean: [0.485, 0.456, 0.406]
+    imagenet_std: [0.229, 0.224, 0.225]
+
+# ============================================================================
+# SPLITS
+# ============================================================================
+SPLITS:
+  TRAIN_RATIO: 0.70
+  VAL_RATIO: 0.10
+  TEST_RATIO: 0.20
+  RANDOM_SEED: 42
+  # ISCRAM test holdout for cross-event eval (separate from main splits)
+  ISCRAM_TEST_HOLDOUT: 0.20   # 20% of Joplin tornado tweets held out

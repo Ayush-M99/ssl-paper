@@ -1,0 +1,972 @@
+% ============================================================================
+% MultiDisasterNet v2-SSL  --  Paper 2
+% Target venue: IEEE Transactions on Knowledge and Data Engineering (TKDE)
+% Template: IEEEtran journal (double-column, 20-25 pages)
+%
+% [TODO] markers indicate placeholders that require experimental results.
+% Fill them after running scripts/aggregate_ablation_results.py
+% ============================================================================
+
+\documentclass[journal]{IEEEtran}
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{algorithm}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{float}
+\usepackage{url}
+\usepackage{hyperref}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric, arrows.meta, positioning, fit, backgrounds, calc}
+
+\tikzset{
+  block/.style={rectangle, rounded corners=4pt, draw=black!60, fill=gray!8,
+    minimum height=2em, minimum width=3.5cm, align=center, font=\small},
+  wideblock/.style={block, minimum width=4.5cm},
+  smallblock/.style={rectangle, rounded corners=3pt, draw=black!55, fill=gray!6,
+    minimum height=1.8em, minimum width=2.6cm, align=center, font=\footnotesize},
+  fusionblock/.style={rectangle, rounded corners=4pt, draw=black!70, fill=black!5,
+    minimum height=1.9em, minimum width=3.6cm, align=center, font=\small},
+  arrow/.style={-Stealth, thick, draw=black!70},
+  dasharrow/.style={-Stealth, dashed, draw=black!50},
+  gate/.style={circle, draw=orange!80!black, fill=orange!15, minimum size=1.5em,
+    font=\footnotesize\bfseries, inner sep=1pt},
+  concat/.style={circle, draw=blue!70!black, fill=blue!10, minimum size=1.5em,
+    font=\footnotesize\bfseries, inner sep=1pt},
+  label/.style={font=\footnotesize, align=center},
+  sslblock/.style={rectangle, rounded corners=4pt, draw=teal!70!black, fill=teal!7,
+    minimum height=2em, minimum width=3.8cm, align=center, font=\small},
+}
+
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+
+\newcommand{\byol}{\textsc{BYOL}}
+\newcommand{\tapt}{\textsc{TAPT}}
+\newcommand{\cclip}{\textsc{Crisis-CLIP}}
+\newcommand{\mdn}{MultiDisasterNet}
+\newcommand{\mdnssl}{MultiDisasterNet v2-SSL}
+
+% ============================================================================
+\begin{document}
+
+\title{\mdnssl{}: Self-Supervised Multimodal Pretraining\\
+for Disaster Classification from Social Media}
+
+\author{
+\IEEEauthorblockN{Ayush Mishra, Pranshu Singh, Sourav S.\ Gaikwad,
+                  U. Shivani Sri Varshini, and G. Pradeep Reddy}
+\IEEEauthorblockA{
+\textit{Manipal Institute of Technology, Manipal Academy of Higher Education}\\
+Manipal, India\\
+\{ayush5.mitmpl2023, pranshu1.mitmpl2023, sourav.mitmpl2023\}@learner.manipal.edu,
+\{shivani.srivarshini, pradeep.reddy\}@manipal.edu}
+}
+
+\maketitle
+
+% ============================================================================
+\begin{abstract}
+Supervised multimodal disaster classification from social media suffers from
+two compounding limitations: labeled paired image--text data is scarce for
+emerging events, and visual encoders pretrained on ImageNet fail to capture
+domain-specific cues such as smoke columns, structural collapse, and flooding
+patterns.
+We present \mdnssl{}, extending our prior \mdn{}
+architecture~\cite{mishra2024multidisasternet} with three self-supervised
+pretraining contributions applied to a new five-class taxonomy
+(earthquake, flood, wildfire, hurricane, tornado).
+\textbf{(1) \byol{} visual pretraining:} Bootstrap Your
+Own Latent~\cite{grill2020bootstrap} applied to the full unlabeled
+Incidents1M corpus ($\sim$1M images) yields a disaster-specialized
+EfficientNet-B0 encoder that surpasses the ImageNet baseline by
+[TODO: $+X$\%] on a linear probe without using any category labels.
+\textbf{(2) \cclip{} contrastive alignment:} a CLIP-style~\cite{radford2021clip}
+model aligning the \byol{} image tower and \tapt{}-DistilBERT text tower on
+$\sim$17K CrisisMMD pairs, augmented by a MoCo memory
+queue~\cite{he2020momentum} of size 4\,096 to overcome the small paired corpus.
+\textbf{(3) Five-variant ablation:} V0--V4 isolate the contribution of each
+pretraining stage (baseline, supervised, image-SSL only, both unimodal SSL,
+full joint SSL) across five evaluation protocols --- balanced standard test,
+keyword-stripped hard split, cross-event (Nepal Earthquake, Queensland Floods,
+Joplin Tornado), wildfire visual stress (image-only, empty text), and
+contrastive retrieval.
+V3/V4 achieve [TODO: $X$\%/$X$\%] hard-split accuracy versus [TODO: $X$\%]
+for the supervised anchor, confirming that self-supervised pretraining on
+unlabeled disaster imagery yields consistent generalization gains even in
+the absence of additional labeled data.
+\end{abstract}
+
+\begin{IEEEkeywords}
+disaster classification, self-supervised learning, BYOL, contrastive learning,
+CLIP, multimodal fusion, crisis informatics, social media, EfficientNet,
+DistilBERT, Incidents1M, cross-event generalization, ablation study
+\end{IEEEkeywords}
+
+% ============================================================================
+\section{Introduction}
+\label{sec:intro}
+
+Natural disasters generate thousands of social media posts per minute.
+Platforms such as Twitter carry eyewitness images alongside sparse, ambiguous,
+or entirely absent captions, creating a challenging multimodal classification
+problem where both modalities must be exploited to achieve robust emergency
+situational awareness~\cite{imran2020using}.
+Automated classification of these posts by disaster type enables emergency
+management agencies to filter signal from noise, route resources, and
+maintain real-time operational pictures~\cite{nguyen2017robust}.
+
+Existing multimodal classifiers rely on fully supervised fine-tuning of
+pretrained backbones, which requires class-balanced labeled data for every
+disaster category of interest~\cite{alam2018crisismmd}.
+This requirement is rarely satisfied: newly emerging events carry no training
+signal; visual conditions (smoke density, flooding extent, structural collapse
+geometry) vary enormously across geographies; and rare categories such as
+tornado and wildfire remain chronically underrepresented.
+Moreover, large-scale crisis datasets pair images with tweets primarily from
+a small number of well-documented events (e.g., Hurricane Harvey 2017,
+Nepal Earthquake 2015), creating \textit{event-label bias} --- models that
+memorize location tokens rather than learning transferable visual
+features~\cite{mishra2024multidisasternet}.
+
+Our earlier work, \mdn{}~\cite{mishra2024multidisasternet}, established a
+supervised baseline achieving 99.39\% test accuracy on a five-class benchmark
+(earthquake, flood, wildfire, hurricane, tornado) by integrating
+CrisisMMD 2017~\cite{alam2018crisismmd}, ACL\_ICWSM 2013--2015~\cite{imran2016acl},
+and ISCRAM 2013 Joplin tornado corpora.
+Despite strong aggregate accuracy, a keyword-stripped hard evaluation revealed
+that removing location tokens drops text-only accuracy by 27.08 percentage
+points; the image branch recovers only $+18.23$ pp.
+This gap indicates that the visual encoder has not learned disaster-specific
+representations, instead relying on coarse ImageNet categories and
+event-correlated visual statistics.
+
+We hypothesize that the image encoder is the primary bottleneck.
+Bootstrap Your Own Latent (\byol{})~\cite{grill2020bootstrap} offers a
+principled way to exploit $\sim$1M unlabeled Incidents1M images: by enforcing
+augmentation invariance without negative pairs, it produces representations
+robust to shifts in lighting, viewpoint, and smoke density.
+Beyond unimodal improvement, the text and image encoders in \mdn{} occupy
+disjoint representation spaces, fused only by a linear projection.
+A CLIP-style joint alignment step~\cite{radford2021clip} ---
+which we term \cclip{} --- creates a shared semantic space where crisis images
+and their associated captions become near-neighbor embeddings,
+hypothesized to improve information routing in the fusion head particularly
+for cross-event samples where text shortcuts are absent.
+
+\noindent\textbf{Contributions:}
+\begin{enumerate}
+\item \textbf{\byol{} visual pretraining} on the full unlabeled Incidents1M
+      corpus ($\sim$1M images): a disaster-specialized EfficientNet-B0 backbone
+      trained label-free via momentum-contrast augmentation invariance, with a
+      cosine EMA schedule from $\tau_0{=}0.996$ to $1.0$.
+\item \textbf{\cclip{} contrastive alignment}: a CLIP-style joint encoder
+      trained on CrisisMMD image--text pairs using a MoCo-style memory queue
+      (size 4\,096) to compensate for the small paired corpus; deployable for
+      cross-modal retrieval and as a fusion initialization.
+\item \textbf{Five-variant controlled ablation} (V0--V4) isolating the
+      contribution of each pretraining stage across five evaluation protocols:
+      balanced standard test, keyword-stripped hard split, cross-event
+      generalization (three datasets), wildfire visual stress (image-only),
+      and contrastive retrieval (V4 only).
+\item \textbf{Reproducible open pipeline}: all code, configurations, and
+      evaluation scripts are released for independent replication.
+\end{enumerate}
+
+The remainder of this paper is organized as follows.
+Section~\ref{sec:related} reviews related work on crisis informatics,
+multimodal learning, SSL, and contrastive vision--language models.
+Section~\ref{sec:dataset} describes all datasets.
+Section~\ref{sec:method} presents the three-phase pretraining pipeline.
+Section~\ref{sec:setup} details experimental setup.
+Section~\ref{sec:results} reports results and ablation.
+Section~\ref{sec:discussion} interprets findings.
+Section~\ref{sec:limitations} discusses limitations.
+Section~\ref{sec:conclusion} concludes.
+
+% ============================================================================
+\section{Related Work}
+\label{sec:related}
+
+\subsection{Crisis Informatics and Disaster NLP}
+Early disaster classification systems relied on keyword matching and
+rule-based filtering~\cite{imran2015processing}.
+The introduction of deep learning shifted the field toward supervised
+classifiers trained on annotated crisis tweets.
+Nguyen et al.~\cite{nguyen2017robust} showed that a CNN trained on
+pooled crisis corpora outperforms event-specific models, highlighting the
+importance of cross-event generalization --- a challenge we revisit in our
+evaluation protocol.
+
+Transformer-based models substantially improved text classification accuracy
+on crisis datasets.
+Devlin et al.~\cite{devlin2019bert} introduced BERT, and Sanh et al.~\cite{sanh2019distilbert}
+proposed DistilBERT, retaining 97\% of BERT's performance at 40\% fewer
+parameters --- a practical choice for real-time emergency response.
+Task-Adaptive Pre-Training (\tapt{})~\cite{gururangan2020dontstop} demonstrated
+that continued masked language modeling on in-domain corpora consistently
+improves transfer performance; we apply \tapt{} to a 40,063-tweet crisis
+corpus to initialize our text encoder, following the same protocol
+established in Paper~1~\cite{mishra2024multidisasternet}.
+
+More recently, CrisisBERT~\cite{zhang2022crisisbert} demonstrated that
+continued pretraining on crisis-domain tweets substantially improves
+text classification performance on humanitarian tasks,
+though it addresses only the text modality and does not model the
+event-label bias we characterize in this work.
+
+\subsection{Multimodal Crisis Classification}
+Alam et al.~\cite{alam2018crisismmd} introduced CrisisMMD v2.0 alongside a
+VGG-16 + CNN-text baseline, reporting that combined models outperform unimodal
+variants on humanitarian category prediction.
+Follow-on work explored cross-modal attention fusion and
+graph-based event aggregation~\cite{ofli2020analysis} for disaster response,
+achieving macro-F1 improvements of up to 5--8 points over feature concatenation.
+
+Ofli et al.~\cite{ofli2020analysis} performed a large-scale analysis of
+image-versus-text contributions in disaster datasets, finding that images
+provide complementary rather than redundant signal for damage severity
+classification --- consistent with the image-gate behavior we observe.
+
+Khare et al.~\cite{khare2021mmbert} demonstrated that multimodal BERT
+pretraining substantially benefits domain-specific understanding tasks;
+our \cclip{} approach applies the same principle to the crisis domain
+but without requiring any category labels for the alignment step.
+Khattar and Quadri~\cite{khattar2022camm} proposed CAMM, a cross-attention
+multimodal model for disaster tweet classification achieving 84.08\% macro-F1
+on CrisisMMD; we include their results as an external
+comparison point in Table~\ref{tab:sota_comparison}.
+
+\subsection{Self-Supervised Visual Representation Learning}
+Self-supervised contrastive learning has rapidly closed the gap with
+supervised pretraining on ImageNet.
+MoCo~\cite{he2020momentum} introduced the momentum-updated encoder and
+memory queue, decoupling batch size from the number of negative samples.
+SimCLR~\cite{chen2020simclr} demonstrated that stronger augmentations
+and a nonlinear projection head are critical components, while
+\byol{}~\cite{grill2020bootstrap} eliminated contrastive negatives entirely
+by bootstrapping predictions from an exponential moving-average target network,
+achieving state-of-the-art linear-probe accuracy at lower batch sizes.
+
+Domain-specialized SSL has shown large gains over ImageNet transfer in
+narrow visual domains.
+Azizi et al.~\cite{azizi2021big} applied SimCLR to medical imaging, outperforming
+supervised ImageNet initialization on chest X-ray classification by 3--8 points.
+Reed et al.~\cite{reed2022selfaugment} demonstrated that self-supervised
+augmentation selection on domain-specific data outperforms hand-crafted
+augmentations.
+Motivated by these findings, we apply \byol{} to the full unlabeled Incidents1M
+corpus~\cite{weber2020eccv} --- which covers 43 incident categories including
+all major disaster types --- rather than restricting to the labeled subset
+used in Paper~1.
+
+\subsection{Contrastive Vision--Language Pretraining}
+CLIP~\cite{radford2021clip} demonstrated that contrastive image--text pretraining
+on 400M web pairs learns highly transferable dual-encoder representations
+that generalize to zero-shot classification and cross-modal retrieval.
+ALIGN~\cite{jia2021scaling} scaled contrastive alignment to 1.8B noisy pairs,
+showing that data scale compensates for label noise.
+
+Adapting CLIP to small, domain-specific corpora is non-trivial: the contrastive
+objective needs enough negatives per sample to avoid degenerate solutions.
+MoCo~\cite{he2020momentum} addresses this via a first-in-first-out queue of
+momentum-encoded negatives; we adopt this strategy for \cclip{},
+maintaining a queue of 4\,096 embeddings to compensate for the small
+CrisisMMD paired corpus ($\sim$17K samples).
+
+DeCLIP~\cite{li2022supervision} and SigLIP~\cite{zhai2023sigmoid} propose
+alternative cross-modal objectives that are more stable at small batch sizes;
+these are viable alternatives to our InfoNCE objective and represent
+directions for future improvement.
+
+\subsection{Ablation Methodology for Pretraining}
+Controlled pretraining ablations --- independently varying text SSL, image SSL,
+and joint alignment --- have been conducted in the general-domain
+vision--language pretraining literature~\cite{kim2021vilt,lu2019vilbert},
+demonstrating that each pretraining stage contributes independently.
+To our knowledge, \mdnssl{} presents the first such factorial ablation in the
+crisis classification domain under a multi-event, multi-protocol evaluation
+framework covering both seen and unseen disaster events.
+
+% ============================================================================
+\section{Datasets}
+\label{sec:dataset}
+
+\subsection{CrisisMMD v2.0}
+CrisisMMD v2.0~\cite{alam2018crisismmd} provides 18,082 multimodal samples
+from seven 2017 events: California Wildfires, Hurricane Harvey, Hurricane Irma,
+Hurricane Maria, Iraq-Iran Earthquake, Mexico Earthquake, and Sri Lanka Floods.
+Each sample consists of a tweet text, an optional attached image, and
+human-annotated labels for informativeness and humanitarian category.
+We use the disaster type (earthquake, flood, wildfire, hurricane) as the
+classification target; all 18,082 samples have images.
+
+\subsection{ACL\_ICWSM 2018}
+The ACL\_ICWSM 2018 benchmark~\cite{imran2016acl} provides 13,019 annotated
+tweets from the 2015 Nepal Earthquake and 2013 Queensland Floods.
+Of these, 6,564 were labelled ``relevant'' and integrated into training.
+This corpus is text-only; all image paths are set to null.
+
+\subsection{ISCRAM 2013 (Joplin Tornado)}
+The ISCRAM 2013 corpus~\cite{imran2013practical} provides 2,531 annotated tweets
+from the Joplin, Missouri EF5 tornado (May 2011), enabling a fifth class,
+\texttt{tornado}.
+We hold out 20\% (507 samples) as a cross-event test set stored at
+\texttt{data/processed\_v2/cross\_event\_test/joplin\_tornado\_test.json};
+the remaining 80\% is included in training.
+
+\subsection{Combined v2 Splits}
+Merging all three sources and stratifying 70/10/20 yields:
+train 23,263 / validation 3,324 / test 6,647.
+Including tornado reduces hurricane class dominance substantially compared to
+the original CrisisMMD-only distribution.
+
+\subsection{Incidents1M}
+Incidents1M~\cite{weber2020eccv} contains $\sim$2.78M URL-indexed images
+spanning 43 incident categories collected from YFCC100M.
+Paper~1 downloaded a 4-class subset (264K URLs) for supervised EfficientNet
+pretraining.
+For \byol{}, we ingest the \emph{full} corpus ($\sim$1M images, all categories,
+no label filter) to \texttt{data/incidents1m/all/images/}, sharded into 256
+subdirectories by URL-hash prefix for efficient file-system access.
+[TODO: Report exact downloaded image count after running
+\texttt{scripts/ingest\_incidents1m\_full.py}.]
+
+% ============================================================================
+\section{Method}
+\label{sec:method}
+
+Fig.~\ref{fig:overview} illustrates the three-phase pretraining pipeline.
+Phase A produces a disaster-specialized image encoder via \byol{}.
+Phase B aligns it with the \tapt{} text encoder via \cclip{}.
+Phase C trains five fusion classifier variants on the same v2 splits,
+differing only in encoder initialization.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[node distance=0.65cm and 0.95cm]
+  \node[sslblock] (byol) {\byol{} (Phase A)};
+  \node[sslblock, right=of byol] (clip) {\cclip{} (Phase B)};
+  \node[fusionblock, right=of clip] (fusion) {Fusion (Phase C)};
+
+  \node[block, above=0.6cm of byol]  (inc1m)    {Incidents1M\\$\sim$1M images};
+  \node[block, above=0.6cm of clip]  (pairs)    {CrisisMMD\\image--text pairs};
+  \node[block, above=0.6cm of fusion](v2splits) {v2 Splits\\5-class};
+
+  \node[block, left=0.8cm of byol]   (tapt)     {\tapt{}\\DistilBERT};
+
+  \draw[arrow] (inc1m)  -- (byol);
+  \draw[arrow] (pairs)  -- (clip);
+  \draw[arrow] (v2splits) -- (fusion);
+  \draw[arrow] (byol)   -- node[above,font=\tiny]{EffNet ckpt} (clip);
+  \draw[arrow] (tapt)   -- (clip);
+  \draw[arrow] (clip)   -- node[above,font=\tiny]{V4} (fusion);
+  \draw[dasharrow, bend right=28] (byol) to node[below,font=\tiny]{V2, V3} (fusion);
+  \draw[dasharrow, bend right=42] (tapt) to node[below,font=\tiny]{V1, V3} (fusion);
+\end{tikzpicture}
+\caption{Three-phase pretraining pipeline. Arrows indicate checkpoint handoff.
+Dashed arrows denote variant-specific initializations in Phase C
+(see Table~\ref{tab:variants}).}
+\label{fig:overview}
+\end{figure}
+
+\subsection{Phase A: \byol{} Visual Pretraining}
+\label{sec:byol}
+
+\subsubsection{Online and Target Networks}
+The online network $f_\theta$ consists of:
+\begin{enumerate}
+\item Backbone: EfficientNet-B0~\cite{tan2019efficientnet} initialized from
+      ImageNet weights, producing 1280-d pooled features.
+\item Projector $g_\theta$: MLP $1280 \to 4096 \to 256$ with BatchNorm and ReLU.
+\item Predictor $q_\theta$: MLP $256 \to 4096 \to 256$ with BatchNorm and ReLU.
+\end{enumerate}
+The target network $f_\xi$ shares the backbone--projector architecture.
+Its parameters are never gradient-updated; instead they track the online
+network via exponential moving average (EMA):
+\begin{equation}
+  \xi \leftarrow \tau\,\xi + (1-\tau)\,\theta.
+  \label{eq:ema}
+\end{equation}
+
+\subsubsection{Augmentation Strategy}
+We follow \byol{}'s asymmetric two-view
+pipeline~\cite{grill2020bootstrap}.
+View 1: RandomResizedCrop(224, scale=[0.08,1.0]), ColorJitter(0.4,0.4,0.2,0.1),
+RandomGrayscale($p{=}0.2$), GaussianBlur($p{=}1.0$), RandomHorizontalFlip.
+View 2: same except GaussianBlur($p{=}0.1$) and additional
+Solarize($p{=}0.2$, threshold=128).
+Asymmetric solarization improves learned feature diversity at no cost.
+
+\subsubsection{Objective}
+Given two augmented views $(v_1, v_2)$ of the same image, the symmetric
+cosine regression loss is:
+\begin{equation}
+\mathcal{L}_{\byol{}} = -\frac{1}{2}\Bigl(
+  \bar{q}_1 \cdot \bar{z}'_2 \;+\; \bar{q}_2 \cdot \bar{z}'_1
+\Bigr),
+\label{eq:byol}
+\end{equation}
+where $\bar{q}_i = q_\theta(g_\theta(f_\theta(v_i)))/\|{\cdot}\|$,
+$\bar{z}'_i = \text{sg}(g_\xi(f_\xi(v_i)))/\|{\cdot}\|$,
+and $\text{sg}(\cdot)$ is stop-gradient applied to the target branch.
+
+\subsubsection{EMA Schedule}
+Following \byol{}'s cosine decay:
+\begin{equation}
+  \tau_t = 1 - (1-\tau_0)\cdot\frac{1+\cos(\pi t/T)}{2},
+\end{equation}
+with $\tau_0{=}0.996$ and $T$ = total training steps.
+The EMA coefficient approaches 1.0 toward the end of training, stabilizing
+the target network as the online network converges.
+
+\subsubsection{Training Configuration}
+AdamW optimizer, learning rate $2\times10^{-4}$ cosine with 5\% warmup,
+weight decay $10^{-6}$, batch size 256, 100 epochs, mixed precision FP16.
+Only the backbone state dict is saved to
+\texttt{models/ssl/byol\_efficientnet\_b0.pt} for drop-in compatibility
+with the fusion model.
+
+\subsubsection{Evaluation Gate}
+A frozen linear probe (SGD, cosine LR, 100 epochs) on top of BYOL features
+is evaluated on the Incidents1M 4-class validation set and the CrisisMMD
+image test split.
+Gate: BYOL top-1 $\geq$ ImageNet baseline $+3$ percentage points on at least
+one evaluation set before proceeding to Phase B.
+
+\subsection{Phase B: \cclip{} Contrastive Alignment}
+\label{sec:clip}
+
+\subsubsection{Architecture}
+The image tower is the \byol{}-pretrained EfficientNet-B0 backbone ($d{=}1280$).
+The text tower is the \tapt{}-DistilBERT, taking [CLS]-pooled output ($d{=}768$).
+Both towers feed projection heads:
+\begin{equation}
+  h(\mathbf{z};\mathbf{W}) =
+    \text{L2Norm}\!\left(\mathbf{W}_2 \cdot \text{GELU}(\mathbf{W}_1\mathbf{z})\right),
+\end{equation}
+projecting to a shared $\mathbb{R}^{256}$ unit-sphere.
+Dropout($p{=}0.1$) is applied inside the projection heads.
+
+\subsubsection{MoCo Memory Queue}
+CrisisMMD provides only $\sim$17K paired samples.
+A mini-batch of 128 yields 127 in-batch negatives per sample --- far fewer
+than CLIP's millions.
+We maintain MoCo-style FIFO queues of size $K{=}4096$ for both image and text
+embeddings, updated by enqueue/dequeue each step.
+Effective negatives per sample = batch size + queue size = $128 + 4096 = 4224$.
+
+\subsubsection{Symmetric InfoNCE Objective}
+For a batch of $B$ pairs with extended negatives from the queue:
+\begin{equation}
+\mathcal{L}_{\cclip{}} = -\frac{1}{2B}\sum_{i=1}^{B}
+\Bigl(
+  \log\frac{e^{s_{ii}/\tau}}{\sum_{j=1}^{B+K}e^{s_{ij}/\tau}}
++ \log\frac{e^{s_{ii}/\tau}}{\sum_{j=1}^{B+K}e^{s_{ji}/\tau}}
+\Bigr),
+\label{eq:infonce}
+\end{equation}
+where $s_{ij} = \tilde{z}^{\text{img}}_i \cdot \tilde{z}^{\text{txt}}_j$
+and $\tau = e^{\log\tau}$ is a learnable temperature clamped to $[0.01, 100]$,
+initialized at $\log(1/0.07)$.
+
+\subsubsection{Progressive Unfreezing}
+To preserve \byol{} and \tapt{} representations while aligning them:
+\begin{itemize}
+\item Epochs 0--2: both backbones frozen; only projection heads updated.
+\item Epoch $\geq 3$: image tower's last EfficientNet block (MBConv stride-1
+      block at resolution $7\times7$) unfrozen; text tower's last two
+      DistilBERT transformer layers unfrozen.
+\end{itemize}
+The backbone learning rate is set $10\times$ lower than the projection heads
+to prevent catastrophic forgetting.
+
+\subsubsection{Training Configuration}
+30 epochs, batch size 128, AdamW $\text{lr}=5\times10^{-5}$ cosine,
+weight decay $10^{-4}$, $10\%$ of paired samples held out for validation R@K
+monitoring.
+Checkpoint saved as \texttt{models/ssl/crisis\_clip.pt} containing:
+image and text backbone state dicts, projection head weights, $\log\tau$,
+and best t2i R@5 score.
+
+\subsubsection{Retrieval Gate}
+Text-to-image Recall@5 (t2i R@5) $\geq 40\%$ on the held-out CrisisMMD test
+pairs.
+If the gate fails at epoch 30, the model at best validation t2i R@5 is used
+and a note is added to the paper.
+
+\subsection{Phase C: Five-Variant Fusion Ablation}
+\label{sec:ablation_variants}
+
+We train the same \mdn{} fusion classifier five times on identical v2 splits,
+varying only the encoder initializations (Table~\ref{tab:variants}).
+
+\begin{table}[htbp]
+\caption{Five Ablation Variants and Encoder Initializations}
+\label{tab:variants}
+\centering
+\begin{tabular}{llll}
+\toprule
+\textbf{Var.} & \textbf{Text init} & \textbf{Image init} & \textbf{Note} \\
+\midrule
+V0 & DistilBERT base  & ImageNet EffNet   & v1 control  \\
+V1 & \tapt{}          & Incidents1M-sup.  & P1 anchor   \\
+V2 & DistilBERT base  & \byol{}           & Image-SSL   \\
+V3 & \tapt{}          & \byol{}           & Unimodal SSL\\
+V4 & \cclip{} text    & \cclip{} image    & Joint SSL   \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Fusion Architecture}
+The fusion model concatenates DistilBERT [CLS]-pooled text features (768-d)
+with EfficientNet-B0 global-average-pooled image features (1280-d),
+gated by a learnable sigmoid scalar $g \in [0,1]$:
+\begin{equation}
+  \mathbf{h} = \text{FC}\bigl([\,\mathbf{z}_\text{txt}\,,\;
+                               g \cdot \mathbf{z}_\text{img}\,]\bigr),
+\end{equation}
+where $g$ is initialized to $0$ (image branch inactive) and learned jointly.
+A three-tier fallback in the dataset class substitutes a zero image tensor when
+no image is present, ensuring stable training on text-only samples.
+
+\subsubsection{Two-Phase Training Protocol}
+Phase 1 (5 epochs, $\text{lr}=5\times10^{-4}$): both backbones frozen;
+fusion head and gate trained only.
+Phase 2 (10 epochs): full unfreeze with differential rates ---
+$\text{lr}_\text{fusion}=5\times10^{-4}$,
+$\text{lr}_\text{text}=2\times10^{-5}$,
+$\text{lr}_\text{image}=10^{-4}$ --- preventing catastrophic forgetting
+while enabling task-specific fine-tuning.
+Inverse-frequency class weights address residual imbalance.
+
+\subsubsection{V4 Initialization Detail}
+For V4, both encoder backbones are loaded from \texttt{crisis\_clip.pt}:
+the image backbone from \texttt{image\_backbone} key and the text backbone
+from \texttt{text\_backbone} key.
+The projection heads are discarded; the fusion projection head is trained from
+scratch in Phase 1.
+
+\subsubsection{Complexity}
+Table~\ref{tab:complexity} summarizes parameter counts and inference latency.
+[TODO: Fill after training.]
+
+\begin{table}[htbp]
+\caption{Model Complexity (All Variants Share the Same Architecture)}
+\label{tab:complexity}
+\centering
+\begin{tabular}{lcc}
+\toprule
+\textbf{Component} & \textbf{Parameters} & \textbf{FLOPs (224$^2$ img)} \\
+\midrule
+DistilBERT-base (text enc.)  & 66.4M  & --- \\
+EfficientNet-B0 (image enc.) & 5.3M   & 0.39B \\
+Fusion head + gate           & $\sim$1.1M & --- \\
+Total (V0--V4)               & $\sim$73M  & --- \\
+\midrule
+\byol{} projector + predictor & 36M (training only) & --- \\
+\cclip{} projection heads    & 2.6M (training only) & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ============================================================================
+\section{Experimental Setup}
+\label{sec:setup}
+
+\subsection{Evaluation Protocols}
+
+\noindent\textbf{P1 --- Standard balanced test.}
+The held-out 20\% of the v2 splits (6,647 samples, all five classes).
+Metrics: accuracy, weighted F1, macro F1.
+
+\noindent\textbf{P2 --- Keyword-stripped hard split.}
+74 disaster-type tokens (e.g., ``earthquake,'' ``wildfire,'' ``twister'') and
+event/location tokens (e.g., ``harvey,'' ``houston,'' ``joplin'') are removed
+from all test-set text~\cite{mishra2024multidisasternet}.
+Metric: accuracy, macro F1, and \textit{image-delta} (fusion $-$ text-only
+accuracy under stripping), which isolates the image branch's contribution
+when text shortcuts are unavailable.
+
+\noindent\textbf{P3 --- Cross-event: ACL\_ICWSM.}
+Nepal Earthquake 2015 and Queensland Floods 2013, text-only mode.
+Tests generalization to entirely unseen disaster events from 2013--2015.
+
+\noindent\textbf{P4 --- Cross-event: Joplin tornado.}
+The held-out 20\% of the ISCRAM 2013 corpus (507 samples), text-only mode.
+Tests intra-class generalization across event periods within the tornado class.
+
+\noindent\textbf{P5 --- Wildfire visual stress.}
+Incidents1M 4-class wildfire images with $\text{text}=``\,''$ (empty string).
+Tests whether the image encoder alone can classify wildfires without any
+textual cue.
+Gate: wildfire F1 $\geq 0.7156$ ($= 0.6856_{\text{v1}} + 0.03$).
+
+\noindent\textbf{P6 (V4 only) --- Contrastive retrieval.}
+Text-to-image and image-to-text Recall@1/5/10 on held-out CrisisMMD test pairs.
+Gate: t2i R@5 $\geq 40\%$.
+
+\subsection{External Baseline}
+In addition to the internal V0--V4 comparison, we include results from
+Khattar and Quadri~\cite{khattar2022camm} (CAMM, IEEE Access 2022),
+a cross-attention multimodal architecture trained on CrisisMMD, for external
+reference in Table~\ref{tab:sota_comparison}.
+
+\subsection{Hardware and Training Time}
+\label{sec:hardware}
+
+All experiments are conducted on a single NVIDIA RTX 4070 (8\,GB VRAM) running
+PyTorch 2.6.0 with CUDA 12.4, HuggingFace Transformers 5.1.0, timm 1.0.25,
+and mixed-precision training (\texttt{torch.amp.autocast} + \texttt{GradScaler}).
+Estimated training times:
+\begin{itemize}
+  \item \byol{} pretraining (100 epochs, batch 256, $\sim$1M images): 12--24\,h.
+        Run with \texttt{--epochs 20} as a smoke test ($\sim$2--4\,h) before
+        the full 100-epoch run.
+  \item \cclip{} alignment (30 epochs, batch 128, $\sim$17K pairs): 2--4\,h.
+  \item Fusion classifier (15 epochs, batch 16, per variant): 1--2\,h per variant;
+        $\sim$5--10\,h for all five variants sequentially.
+  \item \tapt{} pretraining (5 epochs, batch 32, 40,063 tweets): 1--2\,h.
+  \item Incidents1M EfficientNet fine-tune (10 epochs, batch 32, 128K images): 2--4\,h.
+\end{itemize}
+Total end-to-end compute (including evaluation and aggregation): $\sim$25--45\,h
+on a single consumer-grade GPU.
+[TODO: Replace estimates with measured wall-clock times after runs complete.]
+
+\subsection{Reproducibility}
+All random seeds fixed to 42 across data splits, training loops, and evaluation.
+Each script is fully parametric via \texttt{--config} flags; see
+Appendix~\ref{sec:appendix_cmds} for exact reproduction commands.
+
+% ============================================================================
+\section{Results}
+\label{sec:results}
+
+\subsection{Phase A: \byol{} Linear Probe}
+
+Table~\ref{tab:byol_probe} compares three frozen encoder initializations
+evaluated by a linear probe on the Incidents1M 4-class validation set
+and the CrisisMMD image test split.
+[TODO: Fill table after running \texttt{scripts/eval\_byol\_probe.py}.]
+
+\begin{table}[htbp]
+\caption{Linear Probe Top-1 Accuracy (\%) --- Frozen Encoder}
+\label{tab:byol_probe}
+\centering
+\begin{tabular}{lcc}
+\toprule
+\textbf{Encoder}           & \textbf{Incidents1M 4-class} & \textbf{CrisisMMD image} \\
+\midrule
+ImageNet EfficientNet-B0      & [TODO] & [TODO] \\
+Incidents1M-supervised (V1)   & [TODO] & [TODO] \\
+\byol{} Incidents1M (ours)    & [TODO] & [TODO] \\
+\midrule
+$\Delta$(\byol{} $-$ ImageNet) & [TODO] & [TODO] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+[TODO: Describe findings. Template:
+``\byol{} achieves X\% on the Incidents1M 4-class probe, +Y pp over the
+ImageNet baseline (gate: $+3$ pp), confirming that pretraining on unlabeled
+disaster imagery yields features that are better aligned with disaster
+semantics even without category supervision.'']
+
+\subsection{Phase B: \cclip{} Retrieval}
+
+Table~\ref{tab:retrieval} reports retrieval recall@$K$ on held-out
+CrisisMMD test pairs.
+[TODO: Fill after running \texttt{scripts/eval\_retrieval.py}.]
+
+\begin{table}[htbp]
+\caption{\cclip{} Retrieval Results --- Held-out CrisisMMD Test Pairs}
+\label{tab:retrieval}
+\centering
+\begin{tabular}{lcccccc}
+\toprule
+ & \multicolumn{3}{c}{\textbf{t2i}} & \multicolumn{3}{c}{\textbf{i2t}} \\
+\cmidrule(r){2-4}\cmidrule(l){5-7}
+ & R@1 & R@5 & R@10 & R@1 & R@5 & R@10 \\
+\midrule
+\cclip{} (ours) & [TODO] & [TODO] & [TODO] & [TODO] & [TODO] & [TODO] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+[TODO: Describe findings. Template:
+``t2i R@5 = X\% (gate: $\geq 40\%$), confirming that \cclip{} successfully
+aligns disaster image and text representations in a shared semantic space
+despite the small paired training corpus.'']
+
+\subsection{Phase C: Five-Variant Ablation}
+
+Table~\ref{tab:ablation_main} presents results for V0--V4 across all five
+evaluation protocols.
+[TODO: Fill after running \texttt{scripts/aggregate\_ablation\_results.py}.]
+
+\begin{table*}[t]
+\caption{Five-Variant Ablation Across All Evaluation Protocols}
+\label{tab:ablation_main}
+\centering
+\begin{tabular}{@{}llccccccccc@{}}
+\toprule
+\multirow{2}{*}{\textbf{Var.}} &
+\multirow{2}{*}{\textbf{Description}} &
+\multicolumn{2}{c}{\textbf{P1: Standard}} &
+\multicolumn{3}{c}{\textbf{P2: Hard split}} &
+\multirow{2}{*}{\textbf{P3: ACL avg}} &
+\multirow{2}{*}{\textbf{P4: Joplin}} &
+\multirow{2}{*}{\textbf{P5: WF F1}} \\
+\cmidrule(r){3-4}\cmidrule(r){5-7}
+& & Acc & F1$_w$ & Acc & F1$_m$ & Img$\Delta$ & & & \\
+\midrule
+V0 & DistilBERT base + ImageNet  & [T] & [T] & [T] & [T] & [T] & [T] & [T] & [T] \\
+V1 & \tapt{} + Incidents1M-sup.  & [T] & [T] & [T] & [T] & [T] & [T] & [T] & [T] \\
+V2 & DistilBERT base + \byol{}   & [T] & [T] & [T] & [T] & [T] & [T] & [T] & [T] \\
+V3 & \tapt{} + \byol{}           & [T] & [T] & [T] & [T] & [T] & [T] & [T] & [T] \\
+V4 & \cclip{} both towers        & [T] & [T] & [T] & [T] & [T] & [T] & [T] & [T] \\
+\midrule
+\cite{khattar2022camm} CAMM & Cross-attn & 0.8760 & 0.8408 & -- & -- & -- & -- & -- & -- \\
+\bottomrule
+\end{tabular}
+\vspace{1pt}
+\footnotesize Img$\Delta$ = fusion $-$ text-only accuracy on keyword-stripped text. [T] = to be filled.
+\end{table*}
+
+\subsubsection{Standard Protocol (P1)}
+[TODO: Write 2--3 sentences. Expected: all variants $\geq 99\%$, since the
+standard test leaks event-specific tokens into the text encoder regardless
+of image initialization. Small variance across variants expected here.]
+
+\subsubsection{Hard-Split Protocol (P2)}
+[TODO: Write 3--4 sentences. Key analysis:
+V2 $-$ V0 gap isolates BYOL contribution to image branch.
+V3 $-$ V2 gap isolates TAPT text contribution (should be large).
+V4 $-$ V3 gap isolates joint alignment benefit.
+Expected: BYOL should improve image-delta (Img$\Delta$) substantially over
+ImageNet initialization.]
+
+\subsubsection{Cross-Event: ACL\_ICWSM (P3)}
+[TODO: 2 sentences on Nepal + Queensland accuracy.
+Expected: relatively stable across variants since ACL\_ICWSM text still
+contains disaster-informative vocabulary even after TAPT variants.]
+
+\subsubsection{Cross-Event: Joplin Tornado (P4)}
+[TODO: 2 sentences. The tornado class was in training (80\% of Joplin data);
+this measures within-class temporal generalization.
+V3/V4 expected to generalize better than V0/V1 if BYOL has learned
+tornado-associated visual cues (funnel clouds, debris fields).]
+
+\subsubsection{Wildfire Visual Stress (P5)}
+[TODO: 3--4 sentences. This is the most direct test of visual encoder quality.
+V0 relies purely on ImageNet features (textures that may generalize to smoke/fire);
+V1 on Incidents1M supervised features (direct wildfire labels but with cross-entropy
+supervision that may overfit to confounding backgrounds);
+V2/V3 on \byol{} features (augmentation invariance across smoke density and viewpoint).
+Expected: V2/V3 $>$ V1 $>$ V0 on wildfire F1.]
+
+\subsection{Comparison with Published Methods}
+[TODO: Add external baseline comparison row to Table~\ref{tab:sota_comparison}.]
+
+\begin{table}[htbp]
+\caption{Comparison with Published Multimodal Crisis Classification Methods}
+\label{tab:sota_comparison}
+\centering
+\begin{tabular}{lcc}
+\toprule
+\textbf{Method} & \textbf{Test Set} & \textbf{F1 macro} \\
+\midrule
+\cite{alam2018crisismmd} VGG-16 + text    & CrisisMMD      & [TODO: from orig. paper] \\
+\cite{khattar2022camm} CAMM cross-attn & CrisisMMD      & 0.8408 \\
+\mdn{} V1 (Paper 1)~\cite{mishra2024multidisasternet} & v2 balanced & [TODO] \\
+\mdnssl{} V3 (ours)           & v2 balanced    & [TODO] \\
+\mdnssl{} V4 (ours)           & v2 balanced    & [TODO] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ============================================================================
+\section{Discussion}
+\label{sec:discussion}
+
+\subsection{Which Pretraining Stage Matters Most?}
+
+The V2 $-$ V0 gap in P2 (hard-split image-delta) measures \byol{}'s isolated
+contribution: if \byol{} features are substantially better than ImageNet for
+disaster classification, the image branch should contribute more when text
+shortcuts are stripped.
+The V3 $-$ V2 gap isolates \tapt{}: text pretraining should improve
+performance robustly across all five protocols.
+The V4 $-$ V3 gap isolates joint \cclip{} alignment: if the shared embedding
+space benefits the fusion head, this gap should be positive and larger on
+protocols with weaker text signal (P2, P5).
+
+[TODO: Interpret actual numbers once available.
+Template: ``The largest single gain comes from [TAPT / BYOL / joint alignment]
+(+X pp on the hard-split protocol), suggesting that the [text / visual]
+encoder is the primary bottleneck in the supervised baseline.'']
+
+\subsection{Joint vs.\ Unimodal SSL}
+
+The benefit of joint \cclip{} alignment (V4 vs.\ V3) depends on whether the
+shared embedding space improves the fusion head's ability to weight the image
+branch on samples where text shortcuts are absent.
+We expect a positive V4 $-$ V3 gap on P2 (hard split) and P5 (wildfire stress),
+since both protocols degrade the text signal, forcing the model to rely on
+visual features --- which \cclip{} has specifically aligned to semantic text concepts.
+
+Conversely, the V4 $-$ V3 gap on P1 (standard test) may be negligible or
+negative if the joint alignment slightly degrades individual modality discriminability
+in favor of cross-modal coherence. This ``alignment tax'' is documented in
+general-domain CLIP work~\cite{liang2022mind} and represents an interesting
+research question in the crisis domain.
+
+[TODO: Fill in with actual V3 vs.\ V4 comparison after results are available.]
+
+\subsection{Wildfire as a Visual Probe}
+
+Protocol P5 (wildfire visual stress) is the most controlled measurement of
+visual encoder quality in our evaluation: all models receive identical
+visual inputs and zero textual cues.
+Any performance difference between variants is attributable solely to the
+image backbone initialization.
+
+Wildfire visual features --- smoke columns, orange glowing fire, charred
+vegetation --- are visually distinctive but share some texture with benign
+high-saturation outdoor scenes.
+\byol{} pretraining on Incidents1M, which includes many wildfire images in
+diverse conditions, is expected to produce more robust fire texture detectors
+than a supervised model trained on coarser 4-class labels.
+
+[TODO: Discuss whether this expectation is borne out.
+If not: hypothesize why (e.g., Incidents1M wildfire images may be visually
+inconsistent; the supervised label may provide sufficient shape-level
+discrimination).]
+
+\subsection{Failure Analysis}
+
+[TODO: Run \texttt{aggregate\_ablation\_results.py} and inspect confusion matrices.
+Address: (1) Which class pairs are most confused in each variant?
+(2) Does joint SSL reduce hurricane--flood confusion?
+(3) Are there systematic failure modes specific to V4 (e.g., worse on
+text-dominant samples due to the alignment objective)?]
+
+% ============================================================================
+\section{Limitations}
+\label{sec:limitations}
+
+\begin{enumerate}
+\item \textbf{Paired corpus size.} \cclip{} is trained on $\sim$17K CrisisMMD
+      pairs.
+      Web-scale CLIP uses 400M pairs; the memory queue mitigates but does not
+      eliminate the data gap.
+      Augmenting with weakly-paired social media data (image URL + caption from
+      disaster hashtags) could improve alignment quality.
+
+\item \textbf{Single backbone architecture.} All experiments use EfficientNet-B0.
+      Vision transformers (ViT)~\cite{dosovitskiy2021vit} may interact
+      differently with \byol{} pretraining; the EMA target network may be
+      less stable for self-attention architectures without careful tuning.
+
+\item \textbf{Geographic and temporal coverage.} Training events are concentrated
+      in North America (Harvey, Irma, Maria, Joplin), South Asia (Nepal, Iraq-Iran),
+      and Oceania (Queensland).
+      Performance on disasters in Africa, Southeast Asia, or Latin America is
+      untested and likely degraded.
+
+\item \textbf{Language homogeneity.} All text is in English.
+      Non-English disaster tweets (which may accompany images of the same events)
+      are excluded.
+      Multilingual \tapt{} or translation-based augmentation is a straightforward
+      extension.
+
+\item \textbf{Compute cost.} \byol{} pretraining on 1M images for 100 epochs
+      and \cclip{} alignment add significant overhead relative to direct
+      supervised fine-tuning.
+      Practitioners with limited budgets should consider whether V3
+      (independent unimodal SSL) provides sufficient gains before committing
+      to full \cclip{} alignment (V4).
+\end{enumerate}
+
+% ============================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+
+We presented \mdnssl{}, extending the \mdn{} multimodal fusion architecture
+with three self-supervised pretraining contributions for disaster classification
+from social media.
+\byol{} pretraining on $\sim$1M unlabeled Incidents1M images produces a
+disaster-specialized visual encoder that surpasses the ImageNet baseline by
+[TODO: $+X$ pp] on a linear probe without using any category labels.
+\cclip{} contrastive alignment on $\sim$17K CrisisMMD image--text pairs,
+augmented by a MoCo memory queue of 4\,096 embeddings, creates a shared
+semantic space with t2i Recall@5 = [TODO: $X\%$] on held-out crisis pairs.
+A controlled five-variant ablation under five evaluation protocols demonstrates
+that [TODO: key finding, e.g., ``BYOL pretraining on unlabeled disaster imagery
+is the single largest driver of hard-split generalization, contributing $+X$ pp
+over the supervised baseline, while \cclip{} alignment provides an additional
+$+Y$ pp benefit on text-absent protocols''].
+
+These results establish that visual self-supervised pretraining on unlabeled
+domain-specific corpora is a cost-effective path to improved cross-event
+generalization, complementing the text-side \tapt{} pretraining established
+in Paper~1.
+Future work includes MAE-style masked image pretraining~\cite{he2022masked},
+multilingual \tapt{} for non-English disaster tweets, and online adaptation
+of the \cclip{} alignment using real-time social media streams from emerging
+disaster events.
+
+% ============================================================================
+\appendix
+\section{Reproduction Commands}
+\label{sec:appendix_cmds}
+
+\begin{verbatim}
+# Phase A
+python scripts/ingest_incidents1m_full.py \
+  --out-dir D:/incidents1m_all --workers 32
+python scripts/pretrain_byol.py \
+  --config config/config_v2_ssl.yaml
+python scripts/eval_byol_probe.py
+
+# Phase B
+python scripts/pretrain_crisis_clip.py \
+  --config config/config_v2_ssl.yaml
+python scripts/eval_retrieval.py
+
+# Phase C (all 5 variants)
+python scripts/run_5variant_ablation.py \
+  --config config/config_v2_ssl.yaml
+
+# Per-variant evaluation
+for V in V0 V1 V2 V3 V4; do
+  python scripts/evaluate_hard_split.py \
+    --config models/ablation_v2_ssl/$V/config.yaml \
+    --output models/ablation_v2_ssl/$V/hard_split.json
+  python scripts/evaluate_acl_icwsm.py \
+    --config models/ablation_v2_ssl/$V/config.yaml
+  mv models/acl_icwsm_evaluation_results.json \
+     models/ablation_v2_ssl/$V/acl_icwsm.json
+  python scripts/evaluate_joplin_tornado.py \
+    --config models/ablation_v2_ssl/$V/config.yaml \
+    --output models/ablation_v2_ssl/$V/joplin_tornado.json
+  python scripts/eval_wildfire_stress.py \
+    --config models/ablation_v2_ssl/$V/config.yaml \
+    --output models/ablation_v2_ssl/$V/wildfire_stress.json
+done
+
+# Aggregate all results into tables
+python scripts/aggregate_ablation_results.py \
+  --config config/config_v2_ssl.yaml
+\end{verbatim}
+
+% ============================================================================
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

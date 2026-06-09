@@ -1,0 +1,377 @@
+# Disaster Classification System Configuration
+# Edit this file to customize your project settings
+
+# ============================================================================
+# PROJECT METADATA
+# ============================================================================
+PROJECT_NAME: "disaster_classification"
+VERSION: "1.0.0"
+AUTHOR: "Your Name"
+DESCRIPTION: "Real-time Disaster Classification from Social Media"
+
+# ============================================================================
+# DISASTER TAXONOMY
+# ============================================================================
+DISASTER_CLASSES:
+  - earthquake
+  - flood
+  - wildfire
+  - hurricane
+  - tornado
+  - tsunami
+  - landslide
+  - volcanic_eruption
+  - drought
+  - avalanche
+  - not_disaster  # For negative samples
+
+# Additional classification tasks (secondary labels)
+INFORMATION_TYPES:
+  - infrastructure_damage
+  - casualties
+  - missing_people
+  - found_people
+  - resource_needs
+  - donations
+  - caution_advice
+
+DAMAGE_SEVERITY:
+  - none
+  - low
+  - medium
+  - high
+  - severe
+
+# ============================================================================
+# DATA COLLECTION SETTINGS
+# ============================================================================
+DATA_COLLECTION:
+  # Twitter/X API Configuration
+  TWITTER:
+    enabled: true
+    api_version: "v2"
+    max_results_per_request: 100
+    rate_limit_window: 900  # seconds (15 minutes)
+    
+  # Instagram API Configuration  
+  INSTAGRAM:
+    enabled: false  # Set to true when ready
+    
+  # Reddit API Configuration
+  REDDIT:
+    enabled: true
+    subreddits:
+      - disaster
+      - naturaldisaster
+      - weather
+      - earthquakes
+      - flooding
+      
+  # Data collection targets
+  COLLECTION_TARGETS:
+    posts_per_disaster_class: 10000
+    total_target: 100000
+    collection_duration_days: 21
+
+# Keywords for each disaster type (add more as needed)
+DISASTER_KEYWORDS:
+  earthquake:
+    - earthquake
+    - tremor
+    - quake
+    - seismic
+    - aftershock
+    - terremoto
+    - temblor
+  flood:
+    - flood
+    - flooding
+    - inundation
+    - deluge
+    - overflow
+    - floodwater
+  wildfire:
+    - wildfire
+    - bushfire
+    - forest fire
+    - wildland fire
+    - brush fire
+  hurricane:
+    - hurricane
+    - cyclone
+    - typhoon
+    - tropical storm
+  tornado:
+    - tornado
+    - twister
+    - funnel cloud
+  tsunami:
+    - tsunami
+    - tidal wave
+  landslide:
+    - landslide
+    - mudslide
+    - rockslide
+    - debris flow
+  volcanic_eruption:
+    - volcano
+    - volcanic eruption
+    - lava
+    - pyroclastic
+  drought:
+    - drought
+    - water shortage
+    - dry spell
+  avalanche:
+    - avalanche
+    - snow slide
+
+# ============================================================================
+# DATA PREPROCESSING
+# ============================================================================
+PREPROCESSING:
+  # Text preprocessing
+  TEXT:
+    lowercase: true
+    remove_urls: true
+    remove_mentions: true
+    remove_hashtags: false  # Keep for feature extraction
+    remove_emojis: false  # Convert to text
+    max_length: 512  # For transformer models
+    min_length: 10
+    
+  # Image preprocessing
+  IMAGE:
+    target_size: [224, 224]  # Can be changed to [384, 384] for better quality
+    normalize: true
+    augmentation:
+      enabled: true
+      rotation_range: 15
+      horizontal_flip: true
+      vertical_flip: false
+      brightness_range: [0.8, 1.2]
+      zoom_range: 0.1
+    quality_threshold: 50  # Minimum image quality (0-100)
+    min_resolution: [100, 100]
+    max_file_size_mb: 10
+
+# ============================================================================
+# DATASET CONFIGURATION
+# ============================================================================
+DATASETS:
+  # Existing public datasets to download
+  PUBLIC_DATASETS:
+    CrisisMMD:
+      url: "https://crisisnlp.qcri.org/crisismmd"
+      enabled: true
+    CrisisNLP:
+      url: "https://crisisnlp.qcri.org/"
+      enabled: true
+    Incidents1M:
+      url: "https://github.com/disasters/incidents1m"
+      enabled: false
+    TSEqD:
+      url: "https://github.com/社crisis/tseqd"
+      enabled: false
+      
+  # Train/Val/Test split ratios
+  SPLIT_RATIOS:
+    train: 0.70
+    val: 0.15
+    test: 0.15
+    
+  # Data balancing
+  BALANCE_STRATEGY: "oversample"  # Options: oversample, undersample, weighted_loss
+
+# ============================================================================
+# MODEL CONFIGURATION
+# ============================================================================
+MODELS:
+  # Text models
+  TEXT_MODELS:
+    baseline:
+      - "bert-base-uncased"
+      - "distilbert-base-uncased"
+      - "roberta-base"
+    multilingual:
+      - "bert-base-multilingual-cased"
+      - "xlm-roberta-base"
+      
+  # Vision models
+  VISION_MODELS:
+    lightweight:
+      - "google/vit-base-patch16-224"
+      - "timm/mobilenetv2_100"
+      - "timm/efficientnet_b0"
+    transformer_based:
+      - "google/vit-base-patch16-224"
+      - "microsoft/swin-tiny-patch4-window7-224"
+
+  # Multimodal fusion strategies
+  FUSION_STRATEGIES:
+    - "early_fusion"
+    - "late_fusion"
+    - "cross_attention"
+    - "concat_fusion"
+
+# ============================================================================
+# FUSION MODEL CONFIGURATION
+# ============================================================================
+FUSION_MODEL:
+  # Which fusion strategy to use
+  STRATEGY: "concat"              # Options: concat, late_fusion, cross_attention
+
+  # Fresh base models (no task-specific fine-tuning — avoids data leakage)
+  BASE_TEXT_MODEL: "distilbert-base-uncased"   # loaded directly from HF, NOT fine-tuned path
+  NUM_CLASSES: 4                                # only earthquake/flood/wildfire/hurricane have data
+  PATIENCE: 5                                   # early stopping patience
+
+  # Architecture dimensions
+  TEXT_FEATURE_DIM: 768           # DistilBERT [CLS] hidden size
+  IMAGE_FEATURE_DIM: 1280         # EfficientNet-B0 backbone output
+  FUSION_HIDDEN_DIM: 512          # Intermediate fusion layer size
+  DROPOUT: 0.3
+
+  # Saved model paths (for reference / tokenizer fallback)
+  TEXT_MODEL_SUBPATH: "trained/disaster_classifier"
+  IMAGE_WEIGHTS_SUBPATH: "trained/image_classifier/model_weights.pt"
+  SAVE_SUBPATH: "trained/fusion_classifier"
+
+  # Phase 1 — frozen backbones, train fusion head only
+  PHASE1_EPOCHS: 5
+  PHASE1_LR: 5.0e-4               # lower than before; fresh backbone needs careful warm-up
+
+  # Phase 2 — partial unfreeze with differential learning rates
+  PHASE2_EPOCHS: 10               # more epochs; fresh model needs time to converge
+  PHASE2_FUSION_LR: 5.0e-4
+  PHASE2_TEXT_LR: 2.0e-5
+  PHASE2_IMAGE_LR: 1.0e-4
+
+  # Training settings
+  BATCH_SIZE_GPU: 16
+  BATCH_SIZE_CPU: 8
+  WARMUP_RATIO: 0.1
+  WEIGHT_DECAY: 0.01
+  MAX_TEXT_LENGTH: 128
+
+  # Output path for evaluation results JSON
+  EVAL_RESULTS_PATH: "models/fusion_evaluation_results.json"
+
+# ============================================================================
+# TRAINING CONFIGURATION
+# ============================================================================
+TRAINING:
+  # Hardware
+  DEVICE: "cuda"  # Options: cuda, cpu, mps (for Mac M1/M2)
+  MIXED_PRECISION: true
+  NUM_WORKERS: 4
+  
+  # Hyperparameters
+  BATCH_SIZE: 32
+  LEARNING_RATE: 2.0e-5
+  NUM_EPOCHS: 10
+  WARMUP_STEPS: 500
+  WEIGHT_DECAY: 0.01
+  
+  # Optimization
+  OPTIMIZER: "adamw"
+  SCHEDULER: "linear"  # Options: linear, cosine, constant
+  
+  # Early stopping
+  EARLY_STOPPING:
+    enabled: true
+    patience: 3
+    min_delta: 0.001
+    
+  # Checkpointing
+  SAVE_BEST_MODEL: true
+  CHECKPOINT_FREQUENCY: 1  # Save every N epochs
+
+# ============================================================================
+# EVALUATION METRICS
+# ============================================================================
+METRICS:
+  PRIMARY:
+    - accuracy
+    - f1_macro
+    - f1_micro
+  SECONDARY:
+    - precision
+    - recall
+    - confusion_matrix
+  
+  # Performance targets
+  TARGETS:
+    accuracy: 0.85
+    f1_macro: 0.85
+    inference_time_ms: 100
+    throughput_posts_per_second: 100
+
+# ============================================================================
+# REAL-TIME SYSTEM CONFIGURATION
+# ============================================================================
+REALTIME:
+  # Kafka configuration
+  KAFKA:
+    bootstrap_servers: "localhost:9092"
+    topics:
+      input: "disaster_posts"
+      output: "disaster_alerts"
+    consumer_group: "disaster_classifier"
+    
+  # Alert thresholds
+  ALERTS:
+    confidence_threshold: 0.85
+    min_posts_for_alert: 3
+    time_window_minutes: 10
+    
+  # Geographic clustering
+  GEOSPATIAL:
+    clustering_algorithm: "DBSCAN"
+    eps_meters: 5000  # 5km radius
+    min_samples: 3
+
+# ============================================================================
+# LOGGING AND MONITORING
+# ============================================================================
+LOGGING:
+  level: "INFO"  # Options: DEBUG, INFO, WARNING, ERROR
+  format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+  save_to_file: true
+  log_dir: "logs"
+
+MONITORING:
+  prometheus_port: 9090
+  grafana_port: 3000
+  metrics_interval_seconds: 60
+
+# ============================================================================
+# PATHS
+# ============================================================================
+PATHS:
+  DATA_DIR: "data"
+  RAW_DATA: "data/raw"
+  PROCESSED_DATA: "data/processed_balanced"
+  ANNOTATIONS: "data/annotations"
+  MODELS_DIR: "models"
+  LOGS_DIR: "logs"
+  CHECKPOINTS: "models/checkpoints"
+  RESULTS: "results"
+
+# ============================================================================
+# API KEYS (Use environment variables in production!)
+# ============================================================================
+# IMPORTANT: Never commit real API keys to version control
+# Use .env file for production
+API_KEYS:
+  TWITTER_API_KEY: "your_twitter_api_key_here"
+  TWITTER_API_SECRET: "your_twitter_api_secret_here"
+  TWITTER_ACCESS_TOKEN: "your_access_token_here"
+  TWITTER_ACCESS_SECRET: "your_access_secret_here"
+  TWITTER_BEARER_TOKEN: "your_bearer_token_here"
+  
+  INSTAGRAM_ACCESS_TOKEN: "your_instagram_token_here"
+  
+  REDDIT_CLIENT_ID: "your_reddit_client_id"
+  REDDIT_CLIENT_SECRET: "your_reddit_client_secret"
+  REDDIT_USER_AGENT: "disaster_classifier_v1.0"

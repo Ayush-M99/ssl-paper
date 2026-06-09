@@ -34,6 +34,8 @@ data/raw/*
 !data/raw/.gitkeep
 data/processed/*
 !data/processed/.gitkeep
+data/incidents1m/
+ACL_ICWSM_2018_datasets/
 
 # Model files
 models/checkpoints/*

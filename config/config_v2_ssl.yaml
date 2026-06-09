@@ -1,0 +1,214 @@
+# Paper 2 (TKDE) — SSL config superset
+# Inherits the 5-class structure from config_v2.yaml and adds:
+#   - SSL: BYOL + Crisis-CLIP hyperparameters
+#   - PATHS.INCIDENTS1M_ALL: full unlabeled corpus
+#   - FUSION_MODEL.CRISIS_CLIP_CKPT: joint encoder checkpoint
+#
+# Used by: scripts/pretrain_byol.py, scripts/pretrain_crisis_clip.py,
+# scripts/run_5variant_ablation.py, scripts/train_fusion_model.py.
+
+PROJECT_NAME: "disaster_classification_v2_ssl"
+VERSION: "2.1.0"
+DESCRIPTION: "MultiDisasterNet v2-SSL — BYOL + Crisis-CLIP + 5-variant ablation"
+
+# ============================================================================
+# DISASTER TAXONOMY (5-class, same as v2)
+# ============================================================================
+DISASTER_CLASSES:
+  - earthquake
+  - flood
+  - wildfire
+  - hurricane
+  - tornado
+
+# ============================================================================
+# DATA SOURCES
+# ============================================================================
+DATA_SOURCES:
+  CRISISMMD_DIR:   "data/raw/CrisisMMD"
+  ACL_ICWSM_DIR:   "ACL_ICWSM_2018_datasets/ACL_ICWSM_2018_datasets"
+  ISCRAM2013_DIR:  "ACL_ICWSM_2018_datasets/ISCRAM2013/ISCRAM2013_dataset/Joplin_2011_labeled_data"
+  INCIDENTS1M_DIR: "data/incidents1m/raw"
+
+# ============================================================================
+# FUSION MODEL
+# ============================================================================
+FUSION_MODEL:
+  STRATEGY: "concat"
+  BASE_TEXT_MODEL: "distilbert-base-uncased"
+  NUM_CLASSES: 5
+  PATIENCE: 5
+
+  TEXT_FEATURE_DIM: 768
+  IMAGE_FEATURE_DIM: 1280
+  FUSION_HIDDEN_DIM: 512
+  DROPOUT: 0.3
+
+  # Per-variant ckpt selection (the run_5variant_ablation.py driver
+  # overrides these CLI-style for V0..V4).
+  TEXT_ENCODER_CKPT:  "models/domain/distilbert_crisis_tapt"
+  IMAGE_ENCODER_CKPT: "models/ssl/byol_efficientnet_b0.pt"
+  CRISIS_CLIP_CKPT:   null  # set to "models/ssl/crisis_clip.pt" for V4
+
+  SAVE_SUBPATH: "trained/fusion_classifier_v2_ssl"
+  IMAGE_WEIGHTS_SUBPATH: "trained/image_classifier_v2_ssl/model_weights.pt"
+
+  PHASE1_EPOCHS: 5
+  PHASE1_LR: 5.0e-4
+  PHASE2_EPOCHS: 10
+  PHASE2_FUSION_LR: 5.0e-4
+  PHASE2_TEXT_LR: 2.0e-5
+  PHASE2_IMAGE_LR: 1.0e-4
+
+  BATCH_SIZE_GPU: 16
+  BATCH_SIZE_CPU: 8
+  WARMUP_RATIO: 0.1
+  WEIGHT_DECAY: 0.01
+  MAX_TEXT_LENGTH: 128
+
+  EVAL_RESULTS_PATH: "models/fusion_evaluation_results_v2_ssl.json"
+
+# ============================================================================
+# TEXT CLASSIFIER (for standalone DistilBERT runs in ablation)
+# ============================================================================
+TEXT_CLASSIFIER:
+  BASE_MODEL: "distilbert-base-uncased"
+  TEXT_ENCODER_CKPT: "models/domain/distilbert_crisis_tapt"
+  NUM_CLASSES: 5
+  LEARNING_RATE: 2.0e-5
+  NUM_EPOCHS: 4
+  WARMUP_RATIO: 0.1
+  WEIGHT_DECAY: 0.01
+  BATCH_SIZE: 16
+  MAX_LENGTH: 128
+  SAVE_PATH: "models/trained/text_classifier_v2_ssl"
+
+# ============================================================================
+# TAPT (reused from Paper 1 — listed for completeness)
+# ============================================================================
+TAPT:
+  BASE_MODEL: "distilbert-base-uncased"
+  CORPUS_FILE: "data/text_ssl/crisis_corpus.txt"
+  OUTPUT_DIR:  "models/domain/distilbert_crisis_tapt"
+  NUM_EPOCHS: 5
+  LEARNING_RATE: 5.0e-5
+  BATCH_SIZE: 32
+  MAX_LENGTH: 128
+  MLM_PROBABILITY: 0.15
+  WEIGHT_DECAY: 0.01
+
+# ============================================================================
+# SELF-SUPERVISED LEARNING (Paper 2 contributions)
+# ============================================================================
+SSL:
+  BYOL:
+    BACKBONE: "efficientnet_b0"
+    IMAGES_DIR: "data/incidents1m/all/images"   # produced by ingest_incidents1m_full.py
+    OUTPUT:    "models/ssl/byol_efficientnet_b0.pt"
+    FULL_OUTPUT: "models/ssl/byol_full_state.pt"
+    EPOCHS: 100
+    BATCH_SIZE: 256
+    LR: 2.0e-4
+    WEIGHT_DECAY: 1.0e-6
+    BASE_TAU: 0.996
+    PROJECTOR_HIDDEN: 4096
+    PROJECTOR_OUT: 256
+    PREDICTOR_HIDDEN: 4096
+    IMAGE_SIZE: 224
+    WORKERS: 8
+    LOG_STEPS: 50
+
+  CRISIS_CLIP:
+    BYOL_CKPT:   "models/ssl/byol_efficientnet_b0.pt"
+    TAPT_CKPT:   "models/domain/distilbert_crisis_tapt"
+    OUTPUT:      "models/ssl/crisis_clip.pt"
+    SPLITS_DIR:  "data/processed_v2/splits_preprocessed"
+    EPOCHS: 30
+    BATCH_SIZE: 128
+    LR: 5.0e-5
+    WEIGHT_DECAY: 1.0e-4
+    PROJ_HIDDEN: 512
+    PROJ_OUT: 256
+    QUEUE_SIZE: 4096
+    UNFREEZE_AFTER: 3
+    MAX_LENGTH: 128
+    VAL_FRAC: 0.1
+
+# ============================================================================
+# 5-VARIANT ABLATION
+# ============================================================================
+ABLATION:
+  OUTPUT_ROOT: "models/ablation_v2_ssl"
+  RESULTS_FILE: "models/ablation_v2_ssl/results_summary.json"
+  VARIANTS:
+    - name: V0
+      description: "v1 baseline: DistilBERT base + ImageNet EfficientNet"
+      text_ckpt:  null
+      image_ckpt: null
+      clip_ckpt:  null
+    - name: V1
+      description: "Paper 1 anchor: TAPT + Incidents1M-supervised"
+      text_ckpt:  "models/domain/distilbert_crisis_tapt"
+      image_ckpt: "models/domain/efficientnet_b0_incidents1m_4class.pt"
+      clip_ckpt:  null
+    - name: V2
+      description: "Image-SSL only: DistilBERT base + BYOL"
+      text_ckpt:  null
+      image_ckpt: "models/ssl/byol_efficientnet_b0.pt"
+      clip_ckpt:  null
+    - name: V3
+      description: "Both unimodal SSL: TAPT + BYOL"
+      text_ckpt:  "models/domain/distilbert_crisis_tapt"
+      image_ckpt: "models/ssl/byol_efficientnet_b0.pt"
+      clip_ckpt:  null
+    - name: V4
+      description: "Full joint SSL: Crisis-CLIP both towers"
+      text_ckpt:  null
+      image_ckpt: null
+      clip_ckpt:  "models/ssl/crisis_clip.pt"
+
+# ============================================================================
+# PATHS
+# ============================================================================
+PATHS:
+  DATA_DIR: "data"
+  RAW_DATA: "data/raw"
+  PROCESSED_DATA: "data/processed_v2"
+  PROCESSED_DATA_V1: "data/processed_balanced"
+  TEXT_SSL_CORPUS: "data/text_ssl/crisis_corpus.txt"
+  INCIDENTS1M_4CLASS: "data/incidents1m/4class"
+  INCIDENTS1M_ALL: "data/incidents1m/all"
+  MODELS_DIR: "models"
+  DOMAIN_MODELS_DIR: "models/domain"
+  SSL_MODELS_DIR: "models/ssl"
+  LOGS_DIR: "logs"
+  CHECKPOINTS: "models/checkpoints"
+  RESULTS: "results"
+
+# ============================================================================
+# PREPROCESSING (unchanged)
+# ============================================================================
+PREPROCESSING:
+  TEXT:
+    lowercase: true
+    remove_urls: true
+    remove_mentions: true
+    remove_hashtags: false
+    remove_emojis: false
+    max_length: 128
+    min_length: 5
+  IMAGE:
+    target_size: [224, 224]
+    normalize: true
+    imagenet_mean: [0.485, 0.456, 0.406]
+    imagenet_std: [0.229, 0.224, 0.225]
+
+# ============================================================================
+# SPLITS
+# ============================================================================
+SPLITS:
+  TRAIN_RATIO: 0.70
+  VAL_RATIO: 0.10
+  TEST_RATIO: 0.20
+  RANDOM_SEED: 42
+  ISCRAM_TEST_HOLDOUT: 0.20

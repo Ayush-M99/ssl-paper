@@ -16,6 +16,7 @@ Training strategy:
 
 import sys
 import os
+import argparse
 import json
 import yaml
 import time
@@ -197,16 +198,41 @@ class FusionModel(nn.Module):
         text_feature_dim: int = 768,
         fusion_hidden_dim: int = 512,
         dropout: float = 0.3,
+        text_encoder_ckpt: str = None,
+        image_encoder_ckpt: str = None,
+        crisis_clip_ckpt: str = None,
     ):
         super().__init__()
 
-        # --- Text encoder: fresh distilbert-base-uncased, no task-specific fine-tuning ---
-        self.text_encoder = DistilBertModel.from_pretrained(text_base_model)
+        # If a Crisis-CLIP joint checkpoint is supplied, both backbones come
+        # from it (overriding text_encoder_ckpt / image_encoder_ckpt).
+        clip_state = None
+        if crisis_clip_ckpt and Path(crisis_clip_ckpt).exists():
+            clip_state = torch.load(crisis_clip_ckpt, map_location='cpu')
+            logger.info(f"Crisis-CLIP joint ckpt loaded: {crisis_clip_ckpt}")
 
-        # --- Image encoder: fresh EfficientNet-B0 with ImageNet weights only ---
+        # --- Text encoder ---
+        if clip_state is not None:
+            self.text_encoder = DistilBertModel.from_pretrained(text_base_model)
+            self.text_encoder.load_state_dict(clip_state['text_backbone'], strict=False)
+            logger.info("Text encoder initialized from Crisis-CLIP")
+        elif text_encoder_ckpt and Path(text_encoder_ckpt).exists():
+            self.text_encoder = DistilBertModel.from_pretrained(text_encoder_ckpt)
+            logger.info(f"Text encoder loaded from TAPT ckpt: {text_encoder_ckpt}")
+        else:
+            self.text_encoder = DistilBertModel.from_pretrained(text_base_model)
+
+        # --- Image encoder ---
         self.image_encoder = timm.create_model(
             'efficientnet_b0', pretrained=True, num_classes=0, global_pool='avg'
         )
+        if clip_state is not None:
+            self.image_encoder.load_state_dict(clip_state['image_backbone'], strict=False)
+            logger.info("Image encoder initialized from Crisis-CLIP")
+        elif image_encoder_ckpt and Path(image_encoder_ckpt).exists():
+            state = torch.load(image_encoder_ckpt, map_location='cpu')
+            self.image_encoder.load_state_dict(state, strict=False)
+            logger.info(f"Image encoder loaded from ckpt: {image_encoder_ckpt}")
 
         # --- Learnable image gate (init 1.0 → sigmoid ≈ 0.73) ---
         self.image_gate = nn.Parameter(torch.ones(1))
@@ -285,7 +311,9 @@ class FusionTrainer:
 
     SPLITS_CANDIDATES = ['splits_preprocessed', 'splits']
 
-    def __init__(self, config_path: str = 'config/config.yaml'):
+    def __init__(self, config_path: str = 'config/config.yaml',
+                 text_encoder_ckpt: str = None, image_encoder_ckpt: str = None,
+                 crisis_clip_ckpt: str = None):
         with open(config_path, 'r') as f:
             cfg = yaml.safe_load(f)
 
@@ -297,9 +325,13 @@ class FusionTrainer:
         self.text_base_model = self.fusion_cfg['BASE_TEXT_MODEL']
         self.save_dir        = self.models_dir / self.fusion_cfg['SAVE_SUBPATH']
 
-        # Use only the 4 classes present in CrisisMMD (7 others have 0 samples)
-        self.disaster_classes = ['earthquake', 'flood', 'wildfire', 'hurricane']
-        self.num_labels       = self.fusion_cfg['NUM_CLASSES']   # 4
+        # Encoder checkpoints: CLI args override config values; config overrides None
+        self.text_encoder_ckpt  = text_encoder_ckpt  or self.fusion_cfg.get('TEXT_ENCODER_CKPT')
+        self.image_encoder_ckpt = image_encoder_ckpt or self.fusion_cfg.get('IMAGE_ENCODER_CKPT')
+        self.crisis_clip_ckpt   = crisis_clip_ckpt   or self.fusion_cfg.get('CRISIS_CLIP_CKPT')
+
+        self.disaster_classes = cfg.get('DISASTER_CLASSES', ['earthquake', 'flood', 'wildfire', 'hurricane'])
+        self.num_labels       = self.fusion_cfg['NUM_CLASSES']
         self.label2id         = {lbl: i for i, lbl in enumerate(self.disaster_classes)}
         self.id2label         = {i: lbl for lbl, i in self.label2id.items()}
 
@@ -486,7 +518,6 @@ class FusionTrainer:
         class_weights = self.compute_class_weights(splits['train'])
         criterion     = nn.CrossEntropyLoss(weight=class_weights.to(device))
 
-        # Build model with fresh (non-fine-tuned) backbones
         model = FusionModel(
             text_base_model=self.text_base_model,
             num_classes=self.num_labels,
@@ -494,6 +525,9 @@ class FusionTrainer:
             text_feature_dim=self.fusion_cfg['TEXT_FEATURE_DIM'],
             fusion_hidden_dim=self.fusion_cfg['FUSION_HIDDEN_DIM'],
             dropout=self.fusion_cfg['DROPOUT'],
+            text_encoder_ckpt=self.text_encoder_ckpt,
+            image_encoder_ckpt=self.image_encoder_ckpt,
+            crisis_clip_ckpt=self.crisis_clip_ckpt,
         )
         model.to(device)
 
@@ -800,7 +834,23 @@ def main():
 
     print()
 
-    trainer = FusionTrainer()
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--config', type=str, default='config/config.yaml')
+    parser.add_argument('--text-encoder-ckpt', type=str, default=None,
+                        help='Path to TAPT DistilBERT checkpoint (overrides config)')
+    parser.add_argument('--image-encoder-ckpt', type=str, default=None,
+                        help='Path to Incidents1M EfficientNet checkpoint (overrides config)')
+    parser.add_argument('--crisis-clip-ckpt', type=str, default=None,
+                        help='Path to Crisis-CLIP joint checkpoint — when set, both '
+                             'encoders are loaded from it (overrides text/image ckpt args)')
+    args = parser.parse_args()
+
+    trainer = FusionTrainer(
+        config_path=args.config,
+        text_encoder_ckpt=args.text_encoder_ckpt,
+        image_encoder_ckpt=args.image_encoder_ckpt,
+        crisis_clip_ckpt=args.crisis_clip_ckpt,
+    )
     model   = trainer.train()
 
     if model is None:

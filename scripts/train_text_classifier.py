@@ -9,6 +9,7 @@ This script:
 4. Saves the trained model + label mapping
 5. Reports per-class metrics on the test set
 """
+import argparse
 import torch
 print(torch.cuda.is_available())
 print(torch.version.cuda)
@@ -408,7 +409,11 @@ def main():
 
     print()
 
-    trainer_obj = DisasterClassifierTrainer()
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--config', type=str, default='config/config.yaml')
+    args = parser.parse_args()
+
+    trainer_obj = DisasterClassifierTrainer(config_path=args.config)
     result = trainer_obj.train()
 
     if result[0] is None:

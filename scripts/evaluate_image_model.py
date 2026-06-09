@@ -16,7 +16,7 @@ import yaml
 import torch
 import torch.nn as nn
 from pathlib import Path
-from collections import defaultdict
+# from collections import defaultdictgh repo create realtime-socialmedia-classification --public --source . --remote origin --push
 from torch.utils.data import DataLoader
 from torchvision import transforms
 from PIL import Image, UnidentifiedImageError

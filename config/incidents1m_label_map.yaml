@@ -1,0 +1,39 @@
+# Incidents1M -> 4-class disaster taxonomy mapping
+#
+# Maps Incidents1M incident category strings to the four supervised classes
+# used in Paper 1. Images matching ANY tag under a class are assigned that class.
+# Images matching tags from multiple classes are assigned the FIRST match
+# (priority order: earthquake > flood > wildfire > hurricane).
+# Images matching no tag are discarded (not downloaded).
+#
+# Source categories come from eccv_train.json / eccv_val.json keys under
+# each entry's "incidents" dict.
+
+earthquake:
+  - earthquake
+
+flood:
+  - flooded
+  - storm surge
+  - heavy rainfall
+  - mudslide mudflow   # water-driven; closer to flood than other classes
+
+wildfire:
+  - wildfire
+  - on fire
+  - fire whirl
+  - with smoke        # smoke is a strong visual wildfire signal
+
+hurricane:
+  - tropical cyclone
+  - derecho
+  - thunderstorm
+
+# Discarded categories (not mapped to any class):
+# airplane accident, bicycle accident, blocked, burned, bus accident,
+# car accident, collapsed, damaged, dirty contamined, drought, dust devil,
+# dust sand storm, fog, hailstorm, ice storm, landslide, motorcycle accident,
+# nuclear explosion, oil spill, rockslide rockfall, ship boat accident,
+# sinkhole, snow covered, snowslide avalanche, thunderstorm, tornado,
+# traffic jam, train accident, truck accident, under construction,
+# van accident, volcanic eruption

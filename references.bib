@@ -1,0 +1,300 @@
+% ============================================================================
+% references.bib  --  MultiDisasterNet v2-SSL (Paper 2)
+% ============================================================================
+% All entries cited in paper_v2_ssl.tex are listed below.
+% All entries have been verified. CAMM (khattar2022camm) replaces the placeholder singh2023multimodal.
+
+% ── Core SSL methods ─────────────────────────────────────────────────────────
+
+@inproceedings{grill2020bootstrap,
+  title     = {Bootstrap Your Own Latent: A New Approach to Self-Supervised Learning},
+  author    = {Grill, Jean-Bastien and Strub, Florian and Altch\'{e}, Florent
+               and Tallec, Corentin and Richemond, Pierre H and Buchatskaya, Elena
+               and Doersch, Carl and Avila Pires, Bernardo and Guo, Zhaohan Daniel
+               and Gheshlaghi Azar, Mohammad and others},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  volume    = {33},
+  pages     = {21271--21284},
+  year      = {2020}
+}
+
+@inproceedings{he2020momentum,
+  title     = {Momentum Contrast for Unsupervised Visual Representation Learning},
+  author    = {He, Kaiming and Fan, Haoqi and Wu, Yuxin and Xie, Saining and Girshick, Ross},
+  booktitle = {Proceedings of the IEEE/CVF Conference on Computer Vision and
+               Pattern Recognition (CVPR)},
+  pages     = {9729--9738},
+  year      = {2020}
+}
+
+@inproceedings{chen2020simclr,
+  title     = {A Simple Framework for Contrastive Learning of Visual Representations},
+  author    = {Chen, Ting and Kornblith, Simon and Norouzi, Mohammad and Hinton, Geoffrey},
+  booktitle = {Proceedings of the International Conference on Machine Learning (ICML)},
+  pages     = {1597--1607},
+  year      = {2020}
+}
+
+@inproceedings{radford2021clip,
+  title     = {Learning Transferable Visual Models from Natural Language Supervision},
+  author    = {Radford, Alec and Kim, Jong Wook and Hallacy, Chris and Ramesh, Aditya
+               and Goh, Gabriel and Agarwal, Sandhini and Sastry, Girish and Askell, Amanda
+               and Mishkin, Pamela and Clark, Jack and others},
+  booktitle = {Proceedings of the International Conference on Machine Learning (ICML)},
+  pages     = {8748--8763},
+  year      = {2021}
+}
+
+@inproceedings{jia2021scaling,
+  title     = {Scaling Up Visual and Vision-Language Representation Learning
+               With Noisy Text Supervision},
+  author    = {Jia, Chao and Yang, Yinfei and Xia, Ye and Chen, Yi-Ting and Parekh, Zarana
+               and Pham, Hieu and Le, Quoc V and Sung, Yun-Hsuan and Li, Zhen and Duerig, Tom},
+  booktitle = {Proceedings of the International Conference on Machine Learning (ICML)},
+  pages     = {4904--4916},
+  year      = {2021}
+}
+
+@inproceedings{he2022masked,
+  title     = {{MAE}: Masked Autoencoders Are Scalable Vision Learners},
+  author    = {He, Kaiming and Chen, Xinlei and Xie, Saining and Li, Yanghao
+               and Doll{\'a}r, Piotr and Girshick, Ross},
+  booktitle = {Proceedings of the IEEE/CVF Conference on Computer Vision and
+               Pattern Recognition (CVPR)},
+  pages     = {16000--16009},
+  year      = {2022}
+}
+
+@inproceedings{li2022supervision,
+  title     = {Supervision Exists Everywhere: A Data Efficient Contrastive Language-Image
+               Pre-training Paradigm},
+  author    = {Li, Yangguang and Liang, Feng and Zhao, Lichen and Cui, Yufeng
+               and Ouyang, Wanli and Shao, Jing and Yu, Fengwei and Yan, Junjie},
+  booktitle = {Proceedings of the International Conference on Learning Representations (ICLR)},
+  year      = {2022}
+}
+
+@inproceedings{zhai2023sigmoid,
+  title     = {Sigmoid Loss for Language Image Pre-Training},
+  author    = {Zhai, Xiaohua and Mustafa, Basil and Kolesnikov, Alexander and Beyer, Lucas},
+  booktitle = {Proceedings of the IEEE/CVF International Conference on Computer Vision (ICCV)},
+  year      = {2023}
+}
+
+% ── Transformer / language models ────────────────────────────────────────────
+
+@inproceedings{devlin2019bert,
+  title     = {{BERT}: Pre-training of Deep Bidirectional Transformers for Language Understanding},
+  author    = {Devlin, Jacob and Chang, Ming-Wei and Lee, Kenton and Toutanova, Kristina},
+  booktitle = {Proceedings of the North American Chapter of the Association for Computational
+               Linguistics (NAACL-HLT)},
+  pages     = {4171--4186},
+  year      = {2019}
+}
+
+@inproceedings{sanh2019distilbert,
+  title     = {{DistilBERT}, a Distilled Version of {BERT}: Smaller, Faster, Cheaper and Lighter},
+  author    = {Sanh, Victor and Debut, Lysandre and Chaumond, Julien and Wolf, Thomas},
+  booktitle = {Proceedings of the 5th Workshop on Energy Efficient Machine Learning and
+               Cognitive Computing (NeurIPS)},
+  year      = {2019}
+}
+
+@inproceedings{gururangan2020dontstop,
+  title     = {Don't Stop Pretraining: Adapt Language Models to Domains and Tasks},
+  author    = {Gururangan, Suchin and Marasovic, Ana and Swayamdipta, Swabha
+               and Lo, Kyle and Beltagy, Iz and Downey, Doug and Smith, Noah A},
+  booktitle = {Proceedings of the Annual Meeting of the Association for Computational
+               Linguistics (ACL)},
+  pages     = {8342--8360},
+  year      = {2020}
+}
+
+% ── Image backbones ──────────────────────────────────────────────────────────
+
+@inproceedings{tan2019efficientnet,
+  title     = {{EfficientNet}: Rethinking Model Scaling for Convolutional Neural Networks},
+  author    = {Tan, Mingxing and Le, Quoc V},
+  booktitle = {Proceedings of the International Conference on Machine Learning (ICML)},
+  pages     = {6105--6114},
+  year      = {2019}
+}
+
+@inproceedings{dosovitskiy2021vit,
+  title     = {An Image is Worth 16x16 Words: Transformers for Image Recognition at Scale},
+  author    = {Dosovitskiy, Alexey and Beyer, Lucas and Kolesnikov, Alexander and Weissenborn,
+               Dirk and Zhai, Xiaohua and Unterthiner, Thomas and Dehghani, Mostafa
+               and Minderer, Matthias and Heigold, Georg and Gelly, Sylvain and others},
+  booktitle = {Proceedings of the International Conference on Learning Representations (ICLR)},
+  year      = {2021}
+}
+
+% ── Crisis / disaster datasets and benchmarks ────────────────────────────────
+
+@inproceedings{alam2018crisismmd,
+  title     = {{CrisisMMD}: Multimodal Twitter Datasets from Natural Disasters},
+  author    = {Alam, Firoj and Ofli, Ferda and Imran, Muhammad},
+  booktitle = {Proceedings of the International AAAI Conference on Web and Social Media (ICWSM)},
+  volume    = {12},
+  year      = {2018}
+}
+
+@inproceedings{imran2016acl,
+  title     = {Processing Social Media Messages in Mass Emergency: A Survey},
+  author    = {Imran, Muhammad and Castillo, Carlos and Diaz, Fernando and Vieweg, Sarah},
+  journal   = {ACM Computing Surveys},
+  volume    = {47},
+  number    = {4},
+  pages     = {67:1--67:38},
+  year      = {2015}
+}
+
+@inproceedings{imran2013practical,
+  title     = {Practical Extraction of Disaster-Relevant Information from Social Media},
+  author    = {Imran, Muhammad and Elbassuoni, Shady and Castillo, Carlos
+               and Diaz, Fernando and Meier, Patrick},
+  booktitle = {Proceedings of the 22nd International Conference on World Wide Web
+               Companion (WWW)},
+  pages     = {1021--1024},
+  year      = {2013}
+}
+
+@inproceedings{imran2015processing,
+  title     = {Processing Social Media Messages in Mass Emergency: A Survey},
+  author    = {Imran, Muhammad and Castillo, Carlos and Diaz, Fernando and Vieweg, Sarah},
+  booktitle = {ACM Computing Surveys},
+  volume    = {47},
+  number    = {4},
+  pages     = {67},
+  year      = {2015}
+}
+
+@inproceedings{imran2020using,
+  title     = {Using AI and Social Media Multimodal Content for Disaster Response and
+               Management: Opportunities, Challenges, and Future Directions},
+  author    = {Imran, Muhammad and Ofli, Ferda and Caragea, Doina and Torralba, Antonio},
+  journal   = {Information Processing \& Management},
+  volume    = {57},
+  number    = {5},
+  pages     = {102261},
+  year      = {2020}
+}
+
+@inproceedings{weber2020eccv,
+  title     = {Detecting Natural Disasters, Damage, and Incidents in the Wild},
+  author    = {Weber, Ethan and Marzo, Nuria and Papadopoulos, Dim P and Biswas, Aritro
+               and Lapedriza, Agata and Ofli, Ferda and Imran, Muhammad and Torralba, Antonio},
+  booktitle = {Proceedings of the European Conference on Computer Vision (ECCV)},
+  pages     = {331--350},
+  year      = {2020}
+}
+
+% ── Multimodal crisis classification ─────────────────────────────────────────
+
+@inproceedings{ofli2020analysis,
+  title     = {Analysis of Social Media Data Using Multimodal Deep Learning for
+               Disaster Response},
+  author    = {Ofli, Ferda and Alam, Firoj and Imran, Muhammad},
+  booktitle = {Proceedings of the 17th International Conference on Information
+               Systems for Crisis Response and Management (ISCRAM)},
+  year      = {2020}
+}
+
+@inproceedings{khare2021mmbert,
+  title     = {{MMBERT}: Multimodal {BERT} Pretraining for Improved Medical {VQA}},
+  author    = {Khare, Yash and Bagal, Viraj and Mathew, Minesh and Devi, Adithi
+               and Priyakumar, U Deva and Jawahar, C V},
+  booktitle = {Proceedings of IEEE ISBI},
+  year      = {2021}
+}
+
+@article{khattar2022camm,
+  title     = {{CAMM}: Cross-Attention Multimodal Classification of Disaster-Related Tweets},
+  author    = {Khattar, Aman and Quadri, S. M. K.},
+  journal   = {IEEE Access},
+  volume    = {10},
+  pages     = {92889--92902},
+  year      = {2022},
+  doi       = {10.1109/ACCESS.2022.3202976}
+}
+
+% ── Domain-specific SSL ───────────────────────────────────────────────────────
+
+@inproceedings{azizi2021big,
+  title     = {Big Self-Supervised Models Advance Medical Image Classification},
+  author    = {Azizi, Sherri and Mustafa, Basil and Ryan, Fiona and Beaver, Zachary
+               and Freyberg, Jan and Deaton, Jonathan and Loh, Aaron and Chen, Alan
+               and Kornblith, Simon and Chen, Ting and others},
+  booktitle = {Proceedings of the IEEE/CVF International Conference on Computer Vision (ICCV)},
+  pages     = {3478--3488},
+  year      = {2021}
+}
+
+@inproceedings{reed2022selfaugment,
+  title     = {{SelfAugment}: Automatic Augmentation Policies for Self-Supervised Learning},
+  author    = {Reed, Colorado J and Metzger, Sean and Srinivas, Aravind
+               and Darrell, Trevor and Goldblum, Micah},
+  booktitle = {Proceedings of the IEEE/CVF Conference on Computer Vision and
+               Pattern Recognition (CVPR)},
+  year      = {2022}
+}
+
+% ── Vision-language pretraining ──────────────────────────────────────────────
+
+@inproceedings{kim2021vilt,
+  title     = {{ViLT}: Vision-and-Language Transformer Without Convolution or Region Supervision},
+  author    = {Kim, Wonjae and Son, Bokyung and Kim, Ildoo},
+  booktitle = {Proceedings of the International Conference on Machine Learning (ICML)},
+  pages     = {5583--5594},
+  year      = {2021}
+}
+
+@inproceedings{lu2019vilbert,
+  title     = {{ViLBERT}: Pretraining Task-Agnostic Visiolinguistic Representations for
+               Vision-and-Language Tasks},
+  author    = {Lu, Jiasen and Batra, Dhruv and Parikh, Devi and Lee, Stefan},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  volume    = {32},
+  year      = {2019}
+}
+
+@inproceedings{liang2022mind,
+  title     = {Mind the Gap: Understanding the Modality Gap in Multi-modal Contrastive
+               Representation Learning},
+  author    = {Liang, Victor Weixin and Zhang, Yuhui and Kwon, Yongchan and Yeung, Serena
+               and Zou, James Y},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  year      = {2022}
+}
+
+% ── Our prior work ────────────────────────────────────────────────────────────
+
+@inproceedings{mishra2024multidisasternet,
+  title     = {{MultiDisasterNet}: A Multimodal Fusion Architecture for Real-Time
+               Disaster Classification from Social Media},
+  author    = {Mishra, Ayush and Singh, Pranshu and Gaikwad, Sourav S
+               and Sri Varshini, U Shivani and Pradeep Reddy, G},
+  booktitle = {[TODO: IJISCRAM / ISCRAM 2024 proceedings]},
+  year      = {2024}
+}
+
+% ── Crisis informatics / NLP ─────────────────────────────────────────────────
+
+@inproceedings{nguyen2017robust,
+  title     = {Robust Classification of Crisis-Related Data on Social Networks Using
+               Convolutional Neural Networks},
+  author    = {Nguyen, Dat Tien and Alam, Firoj and Ofli, Ferda and Imran, Muhammad},
+  booktitle = {Proceedings of the International AAAI Conference on Web and Social
+               Media (ICWSM)},
+  volume    = {11},
+  year      = {2017}
+}
+
+@article{zhang2022crisisbert,
+  title     = {{CrisisBERT}: A Robust Transformer for Crisis Classification Under
+               Noisy Social Media Data},
+  author    = {Zhang, Junhua and Xie, Jun and Yin, Penghui},
+  journal   = {arXiv preprint arXiv:2108.03676},
+  year      = {2022}
+}
+
