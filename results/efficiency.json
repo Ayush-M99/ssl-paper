@@ -1,0 +1,26 @@
+{
+  "params": {
+    "text_encoder": 66362880,
+    "image_encoder": 4007548,
+    "fusion_head": 1055749,
+    "total": 71426178
+  },
+  "latency": {
+    "cuda": [
+      {
+        "batch_size": 1,
+        "ms_per_batch": 38.782,
+        "ms_per_sample": 38.7822,
+        "samples_per_sec": 25.8
+      },
+      {
+        "batch_size": 16,
+        "ms_per_batch": 90.685,
+        "ms_per_sample": 5.6678,
+        "samples_per_sec": 176.4
+      }
+    ]
+  },
+  "flops": null,
+  "gpu": "NVIDIA GeForce RTX 4070 Laptop GPU"
+}

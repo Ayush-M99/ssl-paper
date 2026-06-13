@@ -366,6 +366,19 @@ def main() -> None:
             best_r5_t2i = rec['t2i_R@5']
             logger.info(f'  -> new best t2i R@5: {best_r5_t2i*100:.2f}%')
 
+        # CSV loss log for plot_training_curves.py
+        import csv as _csv
+        from pathlib import Path as _Path
+        _log = _Path('logs'); _log.mkdir(exist_ok=True)
+        _csv_path = _log / 'crisis_clip_loss.csv'
+        _new = not _csv_path.exists()
+        with open(_csv_path, 'a', newline='') as _f:
+            _w = _csv.writer(_f)
+            if _new:
+                _w.writerow(['epoch', 'avg_loss', 't2i_R@5', 'i2t_R@5'])
+            _w.writerow([epoch, round(avg, 6),
+                         round(rec['t2i_R@5'], 5), round(rec['i2t_R@5'], 5)])
+
     # ── Save full Crisis-CLIP state ──────────────────────────────────────
     torch.save({
         'image_backbone': model.image_backbone.state_dict(),

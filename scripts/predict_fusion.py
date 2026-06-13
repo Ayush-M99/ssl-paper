@@ -243,6 +243,47 @@ class FusionPredictor:
         return results
 
     # ------------------------------------------------------------------
+    # Feature extraction (for t-SNE / UMAP embedding visualization)
+    # ------------------------------------------------------------------
+
+    def extract_features(
+        self,
+        items: list[dict],
+        batch_size: int = 32,
+        text_only: bool = False,
+        which: str = 'joint',
+    ) -> np.ndarray:
+        """Return an [N, D] array of embeddings for the given items.
+
+        which: 'joint' (2048-d gated concat), 'image' (1280-d), or 'text' (768-d).
+        """
+        feats = []
+        for start in range(0, len(items), batch_size):
+            batch_items = items[start: start + batch_size]
+            texts = [str(it.get('text', '')) for it in batch_items]
+            encoding = self.tokenizer(
+                texts, add_special_tokens=True, max_length=self.max_len,
+                padding='max_length', truncation=True, return_tensors='pt',
+            )
+            input_ids      = encoding['input_ids'].to(device)
+            attention_mask = encoding['attention_mask'].to(device)
+
+            pixel_list, has_list = [], []
+            for it in batch_items:
+                pv, hi = self._load_image(it.get('image_path'), text_only)
+                pixel_list.append(pv)
+                has_list.append(hi)
+            pixel_values = torch.stack(pixel_list).to(device)
+            has_image    = torch.tensor(has_list, dtype=torch.bool).to(device)
+
+            with torch.no_grad():
+                out = self.model.forward_features(
+                    input_ids, attention_mask, pixel_values, has_image)
+            feats.append(out[which].cpu().numpy())
+
+        return np.concatenate(feats, axis=0) if feats else np.empty((0, 0))
+
+    # ------------------------------------------------------------------
     # Full test-set evaluation
     # ------------------------------------------------------------------
 

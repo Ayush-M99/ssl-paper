@@ -103,11 +103,14 @@ TAPT:
 SSL:
   BYOL:
     BACKBONE: "efficientnet_b0"
-    IMAGES_DIR: "data/incidents1m/all/images"   # produced by ingest_incidents1m_full.py
+    # Decision: BYOL pretrains on the 160K disaster-relevant Incidents1M 4-class
+    # subset already on disk (earthquake/flood/wildfire/hurricane, ~160,122 imgs).
+    # The full ~1M ingest is left as future work (see paper Limitations/Future Work).
+    IMAGES_DIR: "data/incidents1m/4class/images"
     OUTPUT:    "models/ssl/byol_efficientnet_b0.pt"
     FULL_OUTPUT: "models/ssl/byol_full_state.pt"
     EPOCHS: 100
-    BATCH_SIZE: 256
+    BATCH_SIZE: 96            # OOM-safe on 8.6 GB RTX 4070 at 224^2 (256 will OOM)
     LR: 2.0e-4
     WEIGHT_DECAY: 1.0e-6
     BASE_TAU: 0.996
@@ -124,7 +127,7 @@ SSL:
     OUTPUT:      "models/ssl/crisis_clip.pt"
     SPLITS_DIR:  "data/processed_v2/splits_preprocessed"
     EPOCHS: 30
-    BATCH_SIZE: 128
+    BATCH_SIZE: 128          # viable on 8.6 GB; drop to 96 if OOM occurs
     LR: 5.0e-5
     WEIGHT_DECAY: 1.0e-4
     PROJ_HIDDEN: 512
@@ -140,6 +143,10 @@ SSL:
 ABLATION:
   OUTPUT_ROOT: "models/ablation_v2_ssl"
   RESULTS_FILE: "models/ablation_v2_ssl/results_summary.json"
+  # Multi-seed runs for journal-grade variance + significance testing.
+  # Each variant is trained once per seed; aggregator reports mean +/- std
+  # and paired t-tests across seeds.
+  SEEDS: [42, 123, 456]
   VARIANTS:
     - name: V0
       description: "v1 baseline: DistilBERT base + ImageNet EfficientNet"

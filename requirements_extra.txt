@@ -1,0 +1,16 @@
+# Extra dependencies for the journal-grade rigor scripts (Paper 2).
+# Core training deps (torch, transformers, timm, scikit-learn, numpy, pyyaml)
+# are assumed already installed. Install these with:
+#     py -3.13 -m pip install -r requirements_extra.txt
+#
+# Already present in this environment (listed for completeness): matplotlib,
+# seaborn, scipy, scikit-learn, numpy. The three below are the only additions.
+
+umap-learn>=0.5          # UMAP panels in plot_embeddings.py (t-SNE works without it)
+thop>=0.1.1              # FLOPs counting in benchmark_efficiency.py (optional)
+# fvcore                 # alternative FLOPs backend; uncomment if thop unavailable
+
+# Notes:
+# - plot_embeddings.py falls back to t-SNE-only if umap-learn is missing.
+# - benchmark_efficiency.py reports params + latency regardless; FLOPs are
+#   skipped gracefully if neither thop nor fvcore is installed.

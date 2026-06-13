@@ -1,0 +1,117 @@
+{
+  "splits": {
+    "split_totals": {
+      "train": 23263,
+      "val": 3324,
+      "test": 6647
+    },
+    "grand_total": 33234,
+    "class_distribution": {
+      "flood": 7518,
+      "hurricane": 13494,
+      "tornado": 2024,
+      "earthquake": 8609,
+      "wildfire": 1589
+    },
+    "sources": {
+      "ACL_ICWSM_Queensland_Floods": {
+        "count": 6496,
+        "class_distribution": {
+          "flood": 6496
+        },
+        "image_fraction": 0.0,
+        "text_words": {
+          "mean": 16.2,
+          "median": 17.0,
+          "p95": 24,
+          "max": 29
+        }
+      },
+      "CrisisMMD": {
+        "count": 18082,
+        "class_distribution": {
+          "hurricane": 13494,
+          "earthquake": 1977,
+          "wildfire": 1589,
+          "flood": 1022
+        },
+        "image_fraction": 0.9999,
+        "text_words": {
+          "mean": 14.2,
+          "median": 14.0,
+          "p95": 21,
+          "max": 55
+        }
+      },
+      "ISCRAM2013_Joplin_task1_informative": {
+        "count": 1059,
+        "class_distribution": {
+          "tornado": 1059
+        },
+        "image_fraction": 0.0,
+        "text_words": {
+          "mean": 15.4,
+          "median": 16,
+          "p95": 24,
+          "max": 30
+        }
+      },
+      "ACL_ICWSM_Nepal_Earthquake": {
+        "count": 6632,
+        "class_distribution": {
+          "earthquake": 6632
+        },
+        "image_fraction": 0.0,
+        "text_words": {
+          "mean": 15.2,
+          "median": 16.0,
+          "p95": 24,
+          "max": 31
+        }
+      },
+      "ISCRAM2013_Joplin_task2_informative": {
+        "count": 965,
+        "class_distribution": {
+          "tornado": 965
+        },
+        "image_fraction": 0.0,
+        "text_words": {
+          "mean": 15.6,
+          "median": 16,
+          "p95": 24,
+          "max": 30
+        }
+      }
+    }
+  },
+  "incidents1m": {
+    "images_root": "data\\incidents1m\\4class\\images",
+    "per_class": {
+      "earthquake": 16524,
+      "flood": 45433,
+      "hurricane": 36858,
+      "wildfire": 61307
+    },
+    "total": 160122
+  },
+  "cross_event": {
+    "joplin_tornado_test": {
+      "count": 507,
+      "classes": {
+        "tornado": 507
+      }
+    },
+    "nepal_test": {
+      "count": 1659,
+      "classes": {
+        "earthquake": 1659
+      }
+    },
+    "queensland_test": {
+      "count": 1625,
+      "classes": {
+        "flood": 1625
+      }
+    }
+  }
+}

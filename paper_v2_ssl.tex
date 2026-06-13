@@ -82,8 +82,8 @@ architecture~\cite{mishra2024multidisasternet} with three self-supervised
 pretraining contributions applied to a new five-class taxonomy
 (earthquake, flood, wildfire, hurricane, tornado).
 \textbf{(1) \byol{} visual pretraining:} Bootstrap Your
-Own Latent~\cite{grill2020bootstrap} applied to the full unlabeled
-Incidents1M corpus ($\sim$1M images) yields a disaster-specialized
+Own Latent~\cite{grill2020bootstrap} applied to the disaster-relevant
+Incidents1M 4-class subset ($\sim$160K images) yields a disaster-specialized
 EfficientNet-B0 encoder that surpasses the ImageNet baseline by
 [TODO: $+X$\%] on a linear probe without using any category labels.
 \textbf{(2) \cclip{} contrastive alignment:} a CLIP-style~\cite{radford2021clip}
@@ -148,9 +148,9 @@ event-correlated visual statistics.
 
 We hypothesize that the image encoder is the primary bottleneck.
 Bootstrap Your Own Latent (\byol{})~\cite{grill2020bootstrap} offers a
-principled way to exploit $\sim$1M unlabeled Incidents1M images: by enforcing
-augmentation invariance without negative pairs, it produces representations
-robust to shifts in lighting, viewpoint, and smoke density.
+principled way to exploit $\sim$160K unlabeled disaster-relevant Incidents1M
+images: by enforcing augmentation invariance without negative pairs, it
+produces representations robust to shifts in lighting, viewpoint, and smoke density.
 Beyond unimodal improvement, the text and image encoders in \mdn{} occupy
 disjoint representation spaces, fused only by a linear projection.
 A CLIP-style joint alignment step~\cite{radford2021clip} ---
@@ -161,10 +161,11 @@ for cross-event samples where text shortcuts are absent.
 
 \noindent\textbf{Contributions:}
 \begin{enumerate}
-\item \textbf{\byol{} visual pretraining} on the full unlabeled Incidents1M
-      corpus ($\sim$1M images): a disaster-specialized EfficientNet-B0 backbone
-      trained label-free via momentum-contrast augmentation invariance, with a
-      cosine EMA schedule from $\tau_0{=}0.996$ to $1.0$.
+\item \textbf{\byol{} visual pretraining} on the disaster-relevant Incidents1M
+      4-class subset ($\sim$160K images): a disaster-specialized EfficientNet-B0
+      backbone trained label-free via momentum-contrast augmentation invariance,
+      with a cosine EMA schedule from $\tau_0{=}0.996$ to $1.0$. Scaling to the
+      full $\sim$1M corpus is left as future work.
 \item \textbf{\cclip{} contrastive alignment}: a CLIP-style joint encoder
       trained on CrisisMMD image--text pairs using a MoCo-style memory queue
       (size 4\,096) to compensate for the small paired corpus; deployable for
@@ -260,10 +261,12 @@ supervised ImageNet initialization on chest X-ray classification by 3--8 points.
 Reed et al.~\cite{reed2022selfaugment} demonstrated that self-supervised
 augmentation selection on domain-specific data outperforms hand-crafted
 augmentations.
-Motivated by these findings, we apply \byol{} to the full unlabeled Incidents1M
-corpus~\cite{weber2020eccv} --- which covers 43 incident categories including
-all major disaster types --- rather than restricting to the labeled subset
-used in Paper~1.
+Motivated by these findings, we apply \byol{} to the disaster-relevant
+Incidents1M 4-class subset~\cite{weber2020eccv} (160{,}122 images spanning
+earthquake, flood, wildfire, and hurricane) --- reusing the same images Paper~1
+downloaded for supervised pretraining, but discarding their labels. This
+isolates the contribution of the self-supervised objective from that of the
+labels on an identical image set.
 
 \subsection{Contrastive Vision--Language Pretraining}
 CLIP~\cite{radford2021clip} demonstrated that contrastive image--text pretraining
@@ -297,6 +300,73 @@ framework covering both seen and unseen disaster events.
 \section{Datasets}
 \label{sec:dataset}
 
+We combine four complementary corpora: three provide the labeled five-class
+text/image samples (CrisisMMD, ACL\_ICWSM, ISCRAM 2013), and one provides
+unlabeled disaster imagery for visual pretraining (Incidents1M).
+Table~\ref{tab:dataset_sources} summarizes the labeled corpus by source,
+Table~\ref{tab:dataset_classes} its class distribution and splits, and
+Table~\ref{tab:incidents1m} the Incidents1M image corpus.
+All statistics are produced by \texttt{scripts/dataset\_statistics.py}.
+
+\begin{table}[htbp]
+\caption{Labeled 5-Class Corpus Composition by Source}
+\label{tab:dataset_sources}
+\centering
+\small
+\begin{tabular}{lrrr}
+\toprule
+\textbf{Source} & \textbf{Samples} & \textbf{Img \%} & \textbf{Med.\ words} \\
+\midrule
+CrisisMMD & 18,082 & 100\% & 14.0 \\
+ACL\_ICWSM\_Nepal\_Earthquake & 6,632 & 0\% & 16.0 \\
+ACL\_ICWSM\_Queensland\_Floods & 6,496 & 0\% & 17.0 \\
+ISCRAM2013\_Joplin\_task1 & 1,059 & 0\% & 16 \\
+ISCRAM2013\_Joplin\_task2 & 965 & 0\% & 16 \\
+\midrule
+\textbf{Total} & \textbf{33,234} & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\caption{Class Distribution and Train/Val/Test Splits (5-Class)}
+\label{tab:dataset_classes}
+\centering
+\small
+\begin{tabular}{lr}
+\toprule
+\textbf{Category} & \textbf{Count} \\
+\midrule
+hurricane & 13,494 \\
+earthquake & 8,609 \\
+flood & 7,518 \\
+tornado & 2,024 \\
+wildfire & 1,589 \\
+\midrule
+Train / Val / Test & 23,263 / 3,324 / 6,647 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\caption{Incidents1M 4-Class Image Corpus (BYOL + Supervised Pretraining)}
+\label{tab:incidents1m}
+\centering
+\small
+\begin{tabular}{lr}
+\toprule
+\textbf{Category} & \textbf{Images} \\
+\midrule
+wildfire & 61,307 \\
+flood & 45,433 \\
+hurricane & 36,858 \\
+earthquake & 16,524 \\
+\midrule
+\textbf{Total} & \textbf{160,122} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
 \subsection{CrisisMMD v2.0}
 CrisisMMD v2.0~\cite{alam2018crisismmd} provides 18,082 multimodal samples
 from seven 2017 events: California Wildfires, Hurricane Harvey, Hurricane Irma,
@@ -329,13 +399,19 @@ the original CrisisMMD-only distribution.
 \subsection{Incidents1M}
 Incidents1M~\cite{weber2020eccv} contains $\sim$2.78M URL-indexed images
 spanning 43 incident categories collected from YFCC100M.
-Paper~1 downloaded a 4-class subset (264K URLs) for supervised EfficientNet
-pretraining.
-For \byol{}, we ingest the \emph{full} corpus ($\sim$1M images, all categories,
-no label filter) to \texttt{data/incidents1m/all/images/}, sharded into 256
-subdirectories by URL-hash prefix for efficient file-system access.
-[TODO: Report exact downloaded image count after running
-\texttt{scripts/ingest\_incidents1m\_full.py}.]
+Paper~1 downloaded a 4-class subset for supervised EfficientNet pretraining;
+after pruning dead URLs and corrupt files this yielded
+\textbf{160{,}122 images} across the four disaster categories with available
+imagery (earthquake 16{,}524; flood 45{,}433; hurricane 36{,}858;
+wildfire 61{,}307; see Table~\ref{tab:incidents1m}).
+For \byol{}, we reuse \emph{this same} image set but discard all category
+labels, so the self-supervised encoder never sees a class signal.
+Reusing the labeled subset (rather than ingesting the full $\sim$1M corpus)
+keeps the image set identical between the supervised V1 encoder and the
+self-supervised V2/V3 encoders, which is precisely what lets the ablation
+attribute differences to the \emph{objective} rather than to the data.
+Scaling \byol{} to the full unlabeled corpus is a natural extension
+(Section~\ref{sec:limitations}).
 
 % ============================================================================
 \section{Method}
@@ -354,7 +430,7 @@ differing only in encoder initialization.
   \node[sslblock, right=of byol] (clip) {\cclip{} (Phase B)};
   \node[fusionblock, right=of clip] (fusion) {Fusion (Phase C)};
 
-  \node[block, above=0.6cm of byol]  (inc1m)    {Incidents1M\\$\sim$1M images};
+  \node[block, above=0.6cm of byol]  (inc1m)    {Incidents1M 4-class\\$\sim$160K images};
   \node[block, above=0.6cm of clip]  (pairs)    {CrisisMMD\\image--text pairs};
   \node[block, above=0.6cm of fusion](v2splits) {v2 Splits\\5-class};
 
@@ -553,26 +629,34 @@ The projection heads are discarded; the fusion projection head is trained from
 scratch in Phase 1.
 
 \subsubsection{Complexity}
-Table~\ref{tab:complexity} summarizes parameter counts and inference latency.
-[TODO: Fill after training.]
+Table~\ref{tab:complexity} summarizes measured parameter counts and inference
+latency (from \texttt{scripts/benchmark\_efficiency.py} on the target GPU).
+The five variants are architecturally identical, differing only in encoder
+initialization, so these costs apply uniformly to V0--V4.
 
 \begin{table}[htbp]
-\caption{Model Complexity (All Variants Share the Same Architecture)}
+\caption{Measured Model Complexity (All Variants Share the Same Architecture;
+RTX 4070 Laptop, FP16)}
 \label{tab:complexity}
 \centering
+\small
 \begin{tabular}{lcc}
 \toprule
-\textbf{Component} & \textbf{Parameters} & \textbf{FLOPs (224$^2$ img)} \\
+\textbf{Component} & \textbf{Parameters} & \textbf{Latency} \\
 \midrule
-DistilBERT-base (text enc.)  & 66.4M  & --- \\
-EfficientNet-B0 (image enc.) & 5.3M   & 0.39B \\
-Fusion head + gate           & $\sim$1.1M & --- \\
-Total (V0--V4)               & $\sim$73M  & --- \\
+DistilBERT-base (text enc.)        & 66.36M & --- \\
+EfficientNet-B0 (image enc., pooled) & 4.01M & --- \\
+Fusion head + gate                 & 1.06M & --- \\
 \midrule
-\byol{} projector + predictor & 36M (training only) & --- \\
-\cclip{} projection heads    & 2.6M (training only) & --- \\
+Total (V0--V4)                     & 71.43M & 5.7\,ms/sample (bs 16) \\
+                                   &        & 38.8\,ms/sample (bs 1) \\
+\midrule
+\byol{} projector + predictor (train only) & 36M & --- \\
+\cclip{} projection heads (train only)     & 2.6M & --- \\
 \bottomrule
 \end{tabular}
+\vspace{2pt}
+\footnotesize Throughput $\approx$176 samples/s at batch 16.
 \end{table}
 
 % ============================================================================
@@ -625,18 +709,21 @@ PyTorch 2.6.0 with CUDA 12.4, HuggingFace Transformers 5.1.0, timm 1.0.25,
 and mixed-precision training (\texttt{torch.amp.autocast} + \texttt{GradScaler}).
 Estimated training times:
 \begin{itemize}
-  \item \byol{} pretraining (100 epochs, batch 256, $\sim$1M images): 12--24\,h.
-        Run with \texttt{--epochs 20} as a smoke test ($\sim$2--4\,h) before
-        the full 100-epoch run.
+  \item \byol{} pretraining (100 epochs, batch 96, 160K images): 8--14\,h.
+        Run with \texttt{--epochs 20} as a smoke test before the full run.
   \item \cclip{} alignment (30 epochs, batch 128, $\sim$17K pairs): 2--4\,h.
   \item Fusion classifier (15 epochs, batch 16, per variant): 1--2\,h per variant;
-        $\sim$5--10\,h for all five variants sequentially.
-  \item \tapt{} pretraining (5 epochs, batch 32, 40,063 tweets): 1--2\,h.
-  \item Incidents1M EfficientNet fine-tune (10 epochs, batch 32, 128K images): 2--4\,h.
+        with three seeds $\times$ five variants, $\sim$15--30\,h total.
+  \item \tapt{} pretraining (5 epochs, batch 32, 40{,}063 tweets): 1--2\,h.
+  \item Incidents1M EfficientNet fine-tune (10 epochs, batch 32, 160K images): 2--4\,h.
 \end{itemize}
-Total end-to-end compute (including evaluation and aggregation): $\sim$25--45\,h
-on a single consumer-grade GPU.
-[TODO: Replace estimates with measured wall-clock times after runs complete.]
+Measured fusion inference cost on this GPU (shared V0--V4 architecture,
+71.4M parameters): \textbf{5.7\,ms/sample} at batch 16 and 38.8\,ms/sample at
+batch 1 (mixed precision), i.e.\ $\sim$176 samples/s --- comfortably real-time
+for emergency-response stream filtering.
+Total end-to-end compute including all three seeds, evaluation, and figure
+generation: $\sim$30--55\,h on a single consumer-grade 8\,GB GPU.
+[TODO: Replace training-time estimates with measured wall-clock after runs.]
 
 \subsection{Reproducibility}
 All random seeds fixed to 42 across data splits, training loops, and evaluation.
@@ -706,11 +793,15 @@ despite the small paired training corpus.'']
 \subsection{Phase C: Five-Variant Ablation}
 
 Table~\ref{tab:ablation_main} presents results for V0--V4 across all five
-evaluation protocols.
-[TODO: Fill after running \texttt{scripts/aggregate\_ablation\_results.py}.]
+evaluation protocols. Each cell is the \textbf{mean $\pm$ standard deviation
+over three random seeds} (42, 123, 456); the row for \cite{khattar2022camm}
+reports their published single-run numbers.
+[TODO: Fill from \texttt{ablation\_table.md} after running
+\texttt{scripts/aggregate\_ablation\_results.py}; format as mean$\pm$std.]
 
 \begin{table*}[t]
-\caption{Five-Variant Ablation Across All Evaluation Protocols}
+\caption{Five-Variant Ablation Across All Evaluation Protocols
+(mean $\pm$ std over 3 seeds)}
 \label{tab:ablation_main}
 \centering
 \begin{tabular}{@{}llccccccccc@{}}
@@ -769,6 +860,133 @@ V1 on Incidents1M supervised features (direct wildfire labels but with cross-ent
 supervision that may overfit to confounding backgrounds);
 V2/V3 on \byol{} features (augmentation invariance across smoke density and viewpoint).
 Expected: V2/V3 $>$ V1 $>$ V0 on wildfire F1.]
+
+\subsection{Statistical Significance}
+\label{sec:significance}
+Because each variant is trained with three random seeds, we test whether the
+headline gaps are statistically reliable rather than seed noise.
+Table~\ref{tab:significance} reports paired $t$-tests (\texttt{scipy.stats.ttest\_rel},
+pairing runs by seed) on hard-split accuracy and macro-F1 for the five
+contrasts that each isolate one pretraining stage.
+[TODO: Fill from \texttt{significance\_tests.json}. Report mean difference,
+$t$, and $p$; mark $p<0.05$.]
+
+\begin{table}[htbp]
+\caption{Paired $t$-Tests Across Seeds (Hard-Split Protocol)}
+\label{tab:significance}
+\centering
+\small
+\begin{tabular}{llccc}
+\toprule
+\textbf{Contrast} & \textbf{Isolates} & $\Delta$\textbf{Acc} & $t$ & $p$ \\
+\midrule
+V2$-$V0 & \byol{} image-SSL        & [T] & [T] & [T] \\
+V3$-$V2 & \tapt{} text             & [T] & [T] & [T] \\
+V4$-$V3 & \cclip{} joint alignment & [T] & [T] & [T] \\
+V3$-$V0 & both unimodal SSL        & [T] & [T] & [T] \\
+V4$-$V0 & full joint SSL           & [T] & [T] & [T] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Confusion-Matrix Analysis}
+\label{sec:confusion}
+Fig.~\ref{fig:confusion} shows row-normalized confusion matrices (summed across
+seeds) on the hard-split protocol for the control (V0) and the strongest
+self-supervised variant. This exposes \emph{which} class pairs each variant
+confuses once text shortcuts are removed.
+[TODO: After \texttt{scripts/plot\_confusion\_matrices.py}, include
+\texttt{cm\_V0\_hard\_split.png} and \texttt{cm\_V3\_hard\_split.png}; discuss
+the dominant off-diagonal (expected: hurricane--flood and wildfire confusions)
+and whether SSL reduces it.]
+
+\begin{figure}[t]
+\centering
+% \includegraphics[width=\linewidth]{results/figures/cm_V0_hard_split.png}
+% \includegraphics[width=\linewidth]{results/figures/cm_V3_hard_split.png}
+\caption{Row-normalized confusion matrices on the keyword-stripped hard split
+(V0 vs.\ V3). [TODO: insert generated PNGs.]}
+\label{fig:confusion}
+\end{figure}
+
+\subsection{Embedding-Space Visualization}
+\label{sec:embedding}
+To assess representation quality directly, Fig.~\ref{fig:tsne} projects the
+fused test embeddings of V0, V3, and V4 to 2-D via t-SNE~\cite{vandermaaten2008tsne}
+(and UMAP~\cite{mcinnes2018umap} where available), colored by disaster class.
+Tighter, better-separated clusters indicate that pretraining has organized the
+representation space by disaster semantics rather than by event-specific
+artifacts.
+[TODO: After \texttt{scripts/extract\_embeddings.py} + \texttt{plot\_embeddings.py},
+insert \texttt{embed\_tsne\_joint.png}; comment on cluster separation V0$\to$V3$\to$V4.]
+
+\begin{figure}[t]
+\centering
+% \includegraphics[width=\linewidth]{results/figures/embed_tsne_joint.png}
+\caption{t-SNE of fused test embeddings for V0 (ImageNet), V3 (\byol{}+\tapt{}),
+and V4 (\cclip{}), colored by disaster class. [TODO: insert generated PNG.]}
+\label{fig:tsne}
+\end{figure}
+
+\subsection{Training Convergence}
+\label{sec:convergence}
+Fig.~\ref{fig:curves} shows convergence of the three training stages:
+\byol{} loss with its EMA-$\tau$ schedule, \cclip{} InfoNCE loss with validation
+t2i R@5, and fusion train-loss / validation-F1 across the two-phase schedule
+(the dashed line marks the partial-unfreeze transition).
+[TODO: Insert curves from \texttt{scripts/plot\_training\_curves.py}.]
+
+\begin{figure}[t]
+\centering
+% \includegraphics[width=\linewidth]{results/figures/curve_byol.png}
+% \includegraphics[width=\linewidth]{results/figures/curve_crisis_clip.png}
+% \includegraphics[width=\linewidth]{results/figures/curve_fusion_V3.png}
+\caption{Training convergence for \byol{}, \cclip{}, and fusion (V3).
+[TODO: insert generated PNGs.]}
+\label{fig:curves}
+\end{figure}
+
+\subsection{Hyperparameter Sensitivity}
+\label{sec:sensitivity}
+We probe robustness to the two design choices most likely to be questioned: the
+\byol{} EMA coefficient $\tau_0$ and the \cclip{} memory-queue size.
+Tables~\ref{tab:sens_tau} and~\ref{tab:sens_queue} (from
+\texttt{scripts/run\_sensitivity.py}) report linear-probe top-1 across
+$\tau_0\in\{0.99,0.996,0.999\}$ and retrieval R@5 across queue
+sizes $\{1024,4096\}$.
+[TODO: Fill from \texttt{sensitivity.json}; conclude whether results are
+stable (insensitive) or whether the chosen values are critical.]
+
+\begin{table}[htbp]
+\caption{BYOL Sensitivity to EMA $\tau_0$ (Linear-Probe Top-1, \%)}
+\label{tab:sens_tau}
+\centering
+\small
+\begin{tabular}{cccc}
+\toprule
+$\tau_0$ & BYOL top-1 & ImageNet top-1 & $\Delta$ \\
+\midrule
+0.99  & [T] & [T] & [T] \\
+0.996 & [T] & [T] & [T] \\
+0.999 & [T] & [T] & [T] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\caption{Crisis-CLIP Sensitivity to Memory-Queue Size (Recall@5, \%)}
+\label{tab:sens_queue}
+\centering
+\small
+\begin{tabular}{ccc}
+\toprule
+Queue size & t2i R@5 & i2t R@5 \\
+\midrule
+1024 & [T] & [T] \\
+4096 & [T] & [T] \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \subsection{Comparison with Published Methods}
 [TODO: Add external baseline comparison row to Table~\ref{tab:sota_comparison}.]
@@ -885,9 +1103,16 @@ text-dominant samples due to the alignment objective)?]
       Multilingual \tapt{} or translation-based augmentation is a straightforward
       extension.
 
-\item \textbf{Compute cost.} \byol{} pretraining on 1M images for 100 epochs
-      and \cclip{} alignment add significant overhead relative to direct
-      supervised fine-tuning.
+\item \textbf{BYOL corpus scale.} For a controlled ablation we pretrain \byol{}
+      on the same 160K-image 4-class subset used for supervised V1, rather than
+      the full $\sim$1M Incidents1M corpus. This isolates the objective from the
+      data but likely \emph{understates} \byol{}'s ceiling: self-supervised
+      methods typically improve with unlabeled scale. Pretraining on the full
+      corpus (all 43 incident categories, no label filter) is the most direct
+      avenue for further gains and is left to future work.
+
+\item \textbf{Compute cost.} \byol{} pretraining and \cclip{} alignment add
+      overhead relative to direct supervised fine-tuning.
       Practitioners with limited budgets should consider whether V3
       (independent unimodal SSL) provides sufficient gains before committing
       to full \cclip{} alignment (V4).
@@ -900,9 +1125,9 @@ text-dominant samples due to the alignment objective)?]
 We presented \mdnssl{}, extending the \mdn{} multimodal fusion architecture
 with three self-supervised pretraining contributions for disaster classification
 from social media.
-\byol{} pretraining on $\sim$1M unlabeled Incidents1M images produces a
-disaster-specialized visual encoder that surpasses the ImageNet baseline by
-[TODO: $+X$ pp] on a linear probe without using any category labels.
+\byol{} pretraining on $\sim$160K unlabeled disaster-relevant Incidents1M images
+produces a disaster-specialized visual encoder that surpasses the ImageNet
+baseline by [TODO: $+X$ pp] on a linear probe without using any category labels.
 \cclip{} contrastive alignment on $\sim$17K CrisisMMD image--text pairs,
 augmented by a MoCo memory queue of 4\,096 embeddings, creates a shared
 semantic space with t2i Recall@5 = [TODO: $X\%$] on held-out crisis pairs.
@@ -927,11 +1152,10 @@ disaster events.
 \label{sec:appendix_cmds}
 
 \begin{verbatim}
-# Phase A
-python scripts/ingest_incidents1m_full.py \
-  --out-dir D:/incidents1m_all --workers 32
+# Phase A  (BYOL on the 160K 4-class subset already on disk)
 python scripts/pretrain_byol.py \
-  --config config/config_v2_ssl.yaml
+  --images-dir data/incidents1m/4class/images \
+  --batch-size 96 --epochs 100
 python scripts/eval_byol_probe.py
 
 # Phase B
@@ -939,30 +1163,40 @@ python scripts/pretrain_crisis_clip.py \
   --config config/config_v2_ssl.yaml
 python scripts/eval_retrieval.py
 
-# Phase C (all 5 variants)
+# Phase C (all 5 variants x 3 seeds)
 python scripts/run_5variant_ablation.py \
-  --config config/config_v2_ssl.yaml
+  --config config/config_v2_ssl.yaml --seeds 42 123 456
 
-# Per-variant evaluation
+# Per-(variant,seed) evaluation
 for V in V0 V1 V2 V3 V4; do
-  python scripts/evaluate_hard_split.py \
-    --config models/ablation_v2_ssl/$V/config.yaml \
-    --output models/ablation_v2_ssl/$V/hard_split.json
-  python scripts/evaluate_acl_icwsm.py \
-    --config models/ablation_v2_ssl/$V/config.yaml
-  mv models/acl_icwsm_evaluation_results.json \
-     models/ablation_v2_ssl/$V/acl_icwsm.json
-  python scripts/evaluate_joplin_tornado.py \
-    --config models/ablation_v2_ssl/$V/config.yaml \
-    --output models/ablation_v2_ssl/$V/joplin_tornado.json
-  python scripts/eval_wildfire_stress.py \
-    --config models/ablation_v2_ssl/$V/config.yaml \
-    --output models/ablation_v2_ssl/$V/wildfire_stress.json
+ for S in seed42 seed123 seed456; do
+  D=models/ablation_v2_ssl/$V/$S
+  python scripts/evaluate_hard_split.py     --config $D/config.yaml \
+    --output $D/hard_split.json
+  python scripts/evaluate_acl_icwsm.py      --config $D/config.yaml
+  mv models/acl_icwsm_evaluation_results.json $D/acl_icwsm.json
+  python scripts/evaluate_joplin_tornado.py --config $D/config.yaml \
+    --output $D/joplin_tornado.json
+  python scripts/eval_wildfire_stress.py    --config $D/config.yaml \
+    --output $D/wildfire_stress.json
+ done
 done
 
-# Aggregate all results into tables
-python scripts/aggregate_ablation_results.py \
-  --config config/config_v2_ssl.yaml
+# Aggregate (mean +/- std + paired t-tests) and build all figures
+python scripts/aggregate_ablation_results.py --config config/config_v2_ssl.yaml
+python scripts/dataset_statistics.py         --config config/config_v2_ssl.yaml
+python scripts/benchmark_efficiency.py       --config config/config_v2_ssl.yaml
+python scripts/plot_confusion_matrices.py    --config config/config_v2_ssl.yaml
+python scripts/extract_embeddings.py --label V0 \
+  --config models/ablation_v2_ssl/V0/seed42/config.yaml
+python scripts/extract_embeddings.py --label V3 \
+  --config models/ablation_v2_ssl/V3/seed42/config.yaml
+python scripts/extract_embeddings.py --label V4 \
+  --config models/ablation_v2_ssl/V4/seed42/config.yaml
+python scripts/plot_embeddings.py --labels V0 V3 V4
+python scripts/plot_training_curves.py \
+  --fusion-eval models/ablation_v2_ssl/V3/seed42/standard_eval.json --fusion-label V3
+python scripts/run_sensitivity.py
 \end{verbatim}
 
 % ============================================================================

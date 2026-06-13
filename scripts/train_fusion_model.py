@@ -46,6 +46,17 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
+
+def set_seed(seed: int) -> None:
+    """Seed all RNGs for reproducible multi-seed ablation runs."""
+    import random
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
+    logger.info(f"[seed] all RNGs seeded with {seed}")
+
 # --- optional imports ---
 try:
     from transformers import DistilBertModel, DistilBertTokenizer
@@ -290,6 +301,22 @@ class FusionModel(nn.Module):
         joint  = torch.cat([text_features, gated_image], dim=1)  # [B, 2048]
         logits = self.fusion_head(joint)                          # [B, 11]
         return logits
+
+    @torch.no_grad()
+    def forward_features(self, input_ids, attention_mask, pixel_values, has_image):
+        """Return intermediate embeddings for visualization (t-SNE/UMAP).
+
+        Keys: 'text' [B,768], 'image' [B,1280] (raw, ungated),
+              'joint' [B,2048] (the gated concatenation fed to the head).
+        """
+        text_out      = self.text_encoder(input_ids=input_ids, attention_mask=attention_mask)
+        text_features = text_out.last_hidden_state[:, 0, :]
+        image_features = self.image_encoder(pixel_values)
+        image_mask  = has_image.float().unsqueeze(1)
+        gate        = torch.sigmoid(self.image_gate)
+        gated_image = image_features * image_mask * gate
+        joint = torch.cat([text_features, gated_image], dim=1)
+        return {'text': text_features, 'image': image_features, 'joint': joint}
 
     def count_parameters(self, trainable_only: bool = True) -> int:
         if trainable_only:
@@ -843,7 +870,20 @@ def main():
     parser.add_argument('--crisis-clip-ckpt', type=str, default=None,
                         help='Path to Crisis-CLIP joint checkpoint — when set, both '
                              'encoders are loaded from it (overrides text/image ckpt args)')
+    parser.add_argument('--seed', type=int, default=None,
+                        help='Random seed (overrides SPLITS.RANDOM_SEED; default 42). '
+                             'Used for multi-seed ablation variance estimation.')
     args = parser.parse_args()
+
+    # Resolve seed: CLI flag > config SPLITS.RANDOM_SEED > 42
+    seed = args.seed
+    if seed is None:
+        try:
+            with open(args.config) as _f:
+                seed = yaml.safe_load(_f).get('SPLITS', {}).get('RANDOM_SEED', 42)
+        except Exception:
+            seed = 42
+    set_seed(seed)
 
     trainer = FusionTrainer(
         config_path=args.config,

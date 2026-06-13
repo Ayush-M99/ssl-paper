@@ -224,6 +224,18 @@ def main() -> None:
         logger.info(f'Epoch {epoch}/{args.epochs}  avg_loss={avg:.4f}  '
                     f'elapsed={(time.time() - t_start)/60:.1f}min')
 
+        # CSV loss log for plot_training_curves.py
+        import csv as _csv
+        from pathlib import Path as _Path
+        _log = _Path('logs'); _log.mkdir(exist_ok=True)
+        _csv_path = _log / 'byol_loss.csv'
+        _new = not _csv_path.exists()
+        with open(_csv_path, 'a', newline='') as _f:
+            _w = _csv.writer(_f)
+            if _new:
+                _w.writerow(['epoch', 'avg_loss', 'tau'])
+            _w.writerow([epoch, round(avg, 6), round(byol._cur_tau, 5)])
+
         if args.save_every_epoch:
             torch.save({
                 'epoch':     epoch,
